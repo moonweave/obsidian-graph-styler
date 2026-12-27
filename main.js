@@ -2539,6 +2539,8 @@ class Graph3DView extends ItemView {
     const col = new Float32Array(n * 3);
     const size = new Float32Array(n);
     const groupIndex = new Int32Array(n).fill(-1);
+    // 반지름은 화면 픽셀이라 노트가 적으면 넓은 화면에 점만 남아 색이 보이지 않았다. 900개보다 적을수록 키운다.
+    const room = Math.max(1, Math.min(1.8, Math.sqrt(900 / n)));
     for (let i = 0; i < n; i++) {
       const file = this.files[i];
       const tags = file.type === 'tag'
@@ -2551,7 +2553,7 @@ class Graph3DView extends ItemView {
       groupIndex[i] = group;
       // Obsidian 1.14.4 caps its sqrt(weight + 1) radii at 30. Use the same
       // bounded shape at a compact CSS scale, rather than unbounded 3D hubs.
-      size[i] = Math.max(2, Math.min(0.75 * Math.sqrt(deg[i] + 1), 7.5)) * this.style.nodeSize;
+      size[i] = Math.max(2, Math.min(0.75 * Math.sqrt(deg[i] + 1), 7.5)) * room * this.style.nodeSize;
     }
     return { col, size, groupIndex };
   }

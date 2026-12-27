@@ -240,7 +240,7 @@ async function main() {
     assert.deepStrictEqual((await js(`${V}.files.map(f=>f.path)`)).sort(), ['Keep/Alpha.md', 'Keep/Beta.md', 'Keep/Orphan.md']);
     record('3D mirrors the filtered 2D graph');
     await filter('path:"00 Company/Company.md"', 1);
-    const tiny = await js(`(()=>{const v=${V},dpr=v.canvas.width/Math.max(1,v.canvas.clientWidth);return {nodes:v.data.n,fit:v.fit.r,maxNode:Math.max(...v.size)*v.pxScale/(v.shownDist*dpr)};})()`);
+    const tiny = await js(`(()=>{const v=${V},dpr=v.canvas.width/Math.max(1,v.canvas.clientWidth);return {nodes:v.data.n,fit:v.fit.r,maxNode:Math.max(...v.size)*v.nodeProjectionScale()/(v.shownDist*dpr)};})()`);
     assert.strictEqual(tiny.nodes, 1); assert.ok(tiny.fit >= 30 && tiny.maxNode < 32);
     record('one-note graph remains a small node', tiny);
     await filter('path:__missing_graph_styler_qa__', 0);
