@@ -1080,7 +1080,7 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
   assert.strictEqual((await exportTargetWith([{ type: 'localgraph', hidden: true, file: 'x' }])).picked, 'localgraph');
   const none = await exportTargetWith([]);
   assert.strictEqual(none.picked, null);
-  assert.deepStrictEqual(none.notices, ["Open the graph view or a note's local graph first"]);
+  assert.deepStrictEqual(none.notices, ["Open the graph view, a note's local graph or the 3D graph first"]);
 
   // With the private renderer API, the graph is redrawn at k× and every field is put back.
   const hiRes = new FakeGraphRenderer(16384);
@@ -1467,8 +1467,9 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
     const off = await render3d(GraphStyler, { experimental3d: false });
     let g = off.group();
     assert.ok(!g.open, 'the 3D group starts closed');
-    const [rotateBox, speed] = inputs(g);
-    assert.deepStrictEqual(inputs(g).map((el) => el.type), ['checkbox', 'range']);
+    const [namesBox, rotateBox, speed] = inputs(g);
+    assert.deepStrictEqual(inputs(g).map((el) => el.type), ['checkbox', 'checkbox', 'range']);
+    assert.strictEqual(namesBox.checked, true, 'note names are on by default');
     assert.strictEqual(rotateBox.checked, true);
     const selects = g.walk().filter((el) => el.tag === 'select');
     assert.deepStrictEqual(selects.map((el) => el.value), ['original', 'force'], 'Look and Layout default to the current appearance');
@@ -1500,7 +1501,7 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
 
     // Round trip: a new plugin instance reads the saved values back into the same controls.
     const back = await render3d(GraphStyler, off.saved[off.saved.length - 1]);
-    const [rotateAgain, speedAgain] = inputs(back.group());
+    const [, rotateAgain, speedAgain] = inputs(back.group());
     assert.deepStrictEqual([rotateAgain.checked, speedAgain.value, speedAgain.disabled], [false, '0.3', true]);
     // Damaged values fall back to the defaults.
     const damaged = await render3d(GraphStyler, { rotate3d: 'no', rotate3dSpeed: 'fast' });
@@ -1664,7 +1665,7 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
   const noApi = await exportWith({});
   assert.deepStrictEqual(noApi.created, []);
   assert.deepStrictEqual(noApi.notices, ['PNG export failed — open the console (Cmd+Opt+I) to see why']);
-  assert.deepStrictEqual((await exportWith(null)).notices, ["Open the graph view or a note's local graph first"]);
+  assert.deepStrictEqual((await exportWith(null)).notices, ["Open the graph view, a note's local graph or the 3D graph first"]);
 
   // Only what onunload itself switched off is switched back on, once.
   assert.deepStrictEqual(await loadPlugin({ data: { custom: [], resumeSnippet: 'neon' }, snippets: { neon: 1 } }).then(

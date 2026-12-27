@@ -21,7 +21,8 @@ Module._load = function load(request, parent, isMain) {
 const GraphStyler = require(path.join(__dirname, '..', 'main.js'));
 Module._load = originalLoad;
 const { graphData3d, graphDataFromRenderer3d, graphRenderer3d, colorGroupTest3d, initialPositions3d, forceLayout3d, LAYOUT_WORKER_3D, applyCssFilter, Graph3DView, parseCssColor,
-  displayRatio3d, lineMode3d, forceCurve3d, layoutParams3d, validGraph3dOptions, orbitalCenterIndex3d, orbitalPositions3d, globePositions3d, globeLineGeometry3d, globeGuideGeometry3d, packGlobeThickPairs3d } = GraphStyler;
+  displayRatio3d, lineMode3d, forceCurve3d, layoutParams3d, validGraph3dOptions, orbitalCenterIndex3d, orbitalPositions3d, globePositions3d, globeLineGeometry3d, globeGuideGeometry3d, packGlobeThickPairs3d,
+  neighborhood3d, subgraph3d, landmarks3d, nameAlpha3d, placeNames3d, fitCamera3d } = GraphStyler;
 
 (async () => {
   let release;
@@ -318,7 +319,7 @@ function stubView() {
   const { view, handlers, targets, win, doc } = stubView();
   const observed = [];
   win.ResizeObserver = class { constructor(cb) { this.cb = cb; } observe(el) { observed.push(el); } disconnect() {} };
-  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}), createEl: el });
+  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}), createEl: el, createDiv: () => el('div') });
   Object.assign(view.contentEl, { empty() {}, addClass() {}, createEl: (tag) => el(tag), createDiv: () => el('div') });
   view.app = { workspace: { on: () => ({}) }, vault: { on: () => ({}) } };
   view.registerEvent = () => {};
@@ -386,7 +387,7 @@ function stubView() {
   win.ResizeObserver = class { constructor(cb) { resized = cb; } observe() {} disconnect() {} };
   view.app = { workspace: { on: () => ({}) }, vault: { on: () => ({}) } };
   view.registerEvent = () => {};
-  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}), createEl: el });
+  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}), createEl: el, createDiv: () => el('div') });
   Object.assign(view.contentEl, { empty() {}, addClass() {}, createEl: (tag) => el(tag), createDiv: () => el('div') });
   view.build = async () => {};
   view.onOpen().then(() => {
@@ -428,6 +429,7 @@ function stubView() {
   view.startLayout = () => {};
   view.clearMessage = () => {};
   view.showMessage = () => {};
+  view.label = { toggleClass() {} };
   const builds = [];
   const realBuild = view.build.bind(view);
   view.build = async () => { builds.push(Object.keys(resolved).length); return realBuild(); };
@@ -454,9 +456,20 @@ function stubView() {
     // a tab opened with the index already complete never listens
     const again = stubView().view;
     again.app = view.app;
-    Object.assign(again, { registerEvent() {}, readStyle: view.readStyle, initGL() {}, startLayout() {}, clearMessage() {}, showMessage() {} });
+    Object.assign(again, { label: view.label, registerEvent() {}, readStyle: view.readStyle, initGL() {}, startLayout() {}, clearMessage() {}, showMessage() {} });
     await again.build();
     assert.strictEqual(listeners.length, 0);
+    // one note's surroundings, and back to everything when that note is gone
+    resolved['c.md'] = {};
+    await again.showAround('b.md', 1);
+    assert.deepStrictEqual([again.files.map((file) => file.path), again.data.n, again.centerPath], [['a.md', 'b.md'], 2, 'b.md']);
+    again.renamed({ path: 'z/b2.md', basename: 'b2' }, 'b.md');
+    assert.deepStrictEqual([again.local, again.files[1].basename], [{ path: 'z/b2.md', depth: 1 }, 'b2'], 'follows a rename');
+    // the later of two overlapping rebuilds wins, with notes and positions from the same graph
+    await Promise.all([again.showAround('b.md', 1), again.showAround('')]);
+    assert.deepStrictEqual([again.data.n, again.paths.length, again.pos.length], [3, 3, 9]);
+    await again.showAround('gone.md', 1);
+    assert.deepStrictEqual([again.local, again.data.n], [null, 3]);
   })().catch((e) => { console.error(e); process.exit(1); });
 }
 
@@ -556,7 +569,7 @@ function uploads(calls) {
   delete view.pick;
   view.setHover = (i) => { view.hover = i; };
   view.label = { style: {} };
-  view.data = { n: 1, deg: Uint32Array.from([0]) };
+  view.data = view.glData = { n: 1, deg: Uint32Array.from([0]) };
   view.pos = new Float32Array([0, 0, 0]);
   view.mvp = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   view.pxScale = 10;
@@ -603,7 +616,7 @@ function uploads(calls) {
   view.app = { workspace: { on: () => ({}) }, vault: { on: (name, cb) => { raw.push(cb); return {}; } } };
   view.plugin.graphPath = () => '.obsidian/graph.json';
   view.registerEvent = () => {};
-  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}), createEl: el });
+  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}), createEl: el, createDiv: () => el('div') });
   Object.assign(view.contentEl, { empty() {}, addClass() {}, createEl: (tag) => el(tag), createDiv: () => el('div') });
   win.ResizeObserver = class { observe() {} disconnect() {} };
   view.build = async () => {};
@@ -1327,3 +1340,110 @@ const obsidianDefaults = { centerStrength: obsidianDefaultCentre, repelStrength:
   console.error(e);
   process.exit(1);
 });
+
+// ---------------------------------------------------------------- one note's surroundings
+{
+  // a - b - c - d, e alone, a - d
+  const paths = ['a', 'b', 'c', 'd', 'e'];
+  const data = graphData3d(paths, { a: { b: 1, d: 1 }, b: { c: 1 }, c: { d: 1 } });
+  assert.deepStrictEqual(neighborhood3d(data, 1, 1), [0, 1, 2]);
+  assert.deepStrictEqual(neighborhood3d(data, 1, 2), [0, 1, 2, 3]);
+  assert.deepStrictEqual(neighborhood3d(data, 4, 3), [4], 'a note without links stands alone');
+  const near = subgraph3d(paths, data, [0, 1, 2]);
+  assert.deepStrictEqual([near.n, [...near.links], [...near.deg]], [3, [0, 1, 1, 2], [1, 2, 1]], 'only links between shown notes, renumbered');
+  const star = graphData3d(['hub', 'a', 'b', 'c'], { hub: { a: 1, b: 1, c: 1 } });
+  assert.deepStrictEqual(landmarks3d(star, ['hub', 'a', 'b', 'c']), [0], 'a note with one or two links is no landmark');
+  // every note lands inside the margins, above the caption, and one of them touches a margin
+  const pos = Float32Array.from([100, 0, 40, -60, 30, 0, 0, -80, -20, 10, 55, 90]);
+  const [theta, phi, tanX, tanY, band] = [0.6, 0.25, 0.4, 0.5, 0.06];
+  const cam = fitCamera3d(pos, theta, phi, tanX, tanY, band);
+  const eye = [Math.cos(phi) * Math.sin(theta), Math.sin(phi), Math.cos(phi) * Math.cos(theta)];
+  const right = [Math.cos(theta), 0, -Math.sin(theta)];
+  const up = [-Math.sin(phi) * Math.sin(theta), Math.cos(phi), -Math.sin(phi) * Math.cos(theta)];
+  let edge = 0;
+  for (let i = 0; i < pos.length; i += 3) {
+    const d = [0, 1, 2].map((k) => pos[i + k] - cam.target[k]);
+    const dot = (a) => a[0] * d[0] + a[1] * d[1] + a[2] * d[2];
+    const depth = cam.dist - dot(eye);
+    const sx = dot(right) / depth / tanX, sy = (dot(up) / depth / tanY - band) / (1 - band);
+    assert.ok(Math.abs(sx) <= 0.861 && sy > -0.95 && sy < 0.95, `note ${i / 3} at ${sx}, ${sy}`);
+    edge = Math.max(edge, Math.abs(sx), Math.abs(sy));
+  }
+  assert.ok(edge > 0.8, `the graph fills the picture (${edge})`);
+}
+
+// ---------------------------------------------------------------- note names
+{
+  assert.strictEqual(nameAlpha3d(2, 0), 0, 'small nodes have no name until zoomed in');
+  assert.strictEqual(nameAlpha3d(4, 0), 1);
+  assert.strictEqual(nameAlpha3d(4, 1), 0, 'a higher 2D text fade needs twice the zoom');
+  assert.strictEqual(nameAlpha3d(2, -1), 1, 'a lower one shows names earlier');
+  const box = (i, score, left) => ({ i, score, left, right: left + 10, top: 0, bottom: 10 });
+  assert.deepStrictEqual(placeNames3d([box(0, 1, 0), box(1, 5, 5), box(2, 3, 20)], 40, []).map((b) => b.i), [1, 2], 'the stronger of two overlapping names stays');
+  assert.strictEqual(placeNames3d([box(0, 1, 0), box(1, 5, 50)], 1, []).length, 1, 'the number of names is capped');
+  const big = [{ x: 5, y: 5, radius: 4 }];
+  assert.strictEqual(placeNames3d([box(0, 1, 0)], 40, big).length, 0, 'a small note never writes over a landmark');
+  assert.strictEqual(placeNames3d([{ ...box(0, 1, 0), hub: true }], 40, big).length, 1);
+}
+
+// ---------------------------------------------------------------- finding a note
+// A found note stays lit without a cursor on it, so a click on empty space must let it go, never open it.
+{
+  const { view, calls, pointer } = stubView();
+  delete view.pick;
+  view.setHover = (i) => { view.hover = i; };
+  view.data = view.glData = { n: 1, deg: Uint32Array.from([0]) };
+  view.files = [{ path: 'a.md', basename: 'a', type: 'file' }];
+  view.pos = new Float32Array([0, 0, 0]);
+  view.size = Float32Array.from([4]);
+  view.mvp = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, view.fitDistance()]);
+  view.focusNode(0);
+  assert.ok(view.cam.dist < view.fitDistance() * 0.41, 'the camera moves in');
+  view.mouse = [10, 10];
+  view.pick();
+  assert.strictEqual(view.hover, 0, 'still lit with the cursor elsewhere');
+  pointer('pointerdown', 10, 10);
+  pointer('pointerup', 10, 10);
+  assert.deepStrictEqual([calls.opened, view.found], [[], -1], 'empty space lets it go');
+  pointer('pointerdown', 200, 150);
+  pointer('pointerup', 200, 150);
+  assert.deepStrictEqual(calls.opened, [0], 'the note itself still opens');
+}
+
+// ---------------------------------------------------------------- saving the 3D graph as an image
+// The screen's own size, camera and target must come back even when drawing the image fails.
+{
+  const { view, win } = stubView();
+  win.devicePixelRatio = 2;
+  view.data = view.glData = { n: 1, deg: Uint32Array.from([0]) };
+  view.pos = new Float32Array(3);
+  view.plugin.names3d = false;
+  view.userMoved = true;
+  view.shownDist = 77;
+  view.cam.target = [1, 2, 3];
+  let lost = false;
+  const drawn = [];
+  Object.assign(view.gl, { getParameter: () => 16384, isContextLost: () => lost });
+  // the browser silently gives a smaller buffer than asked: at most 2000 px here
+  for (const [key, side] of [['drawingBufferWidth', 'width'], ['drawingBufferHeight', 'height']]) {
+    Object.defineProperty(view.gl, key, { get: () => Math.min(2000, view.canvas[side]) });
+  }
+  let shotDist = 0;
+  view.draw = () => { drawn.push([view.canvas.width, view.canvas.height, !!view.shot]); if (view.shot) shotDist = view.shownDist; };
+  const originalCreate = global.document.createElement;
+  global.document.createElement = () => ({ getContext: () => ({ drawImage() {} }) });
+  const options = { fit: false, aspect: '4:5', caption: {} };
+  const shot = view.capture(4, options, false);
+  assert.deepStrictEqual([shot.canvas.width, shot.canvas.height, shot.scale], [1600, 2000, 2], '4:5, reduced from 4x to the scale that fits');
+  assert.deepStrictEqual(drawn, [[1600, 2000, true], [800, 600, false]], 'the screen is drawn again at its own size');
+  assert.deepStrictEqual([view.shownDist, view.cam.target, view.shot], [77, [1, 2, 3], null]);
+  assert.ok(Math.abs(shotDist - 77 * (400 / 300) / (4 / 5)) < 1e-6, 'a narrower picture of a close-up keeps what was visible at the sides');
+  view.shownDist = 1e4;
+  view.capture(1, options, false);
+  assert.strictEqual(shotDist, 1e4, 'no further back when the whole graph is already in view');
+  view.shownDist = 77;
+  view.draw = () => { lost = true; };
+  assert.throws(() => view.capture(1, options, false), /context lost/);
+  assert.deepStrictEqual([view.canvas.width, view.canvas.height, view.shot], [800, 600, null], 'restored after a failure');
+  global.document.createElement = originalCreate;
+}

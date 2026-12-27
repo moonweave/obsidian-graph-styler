@@ -180,7 +180,7 @@ async function main() {
     await js(`${P}.open3d()`);
 
     await js(`${P}.activateView(); ${GROUP}.open=true`);
-    const rotationBox = `${GROUP}.querySelector('input[type=checkbox]')`;
+    const rotationBox = `${GROUP}.querySelector('.gs-3d-rotate')`;
     await clickElement(rotationBox);
     await wait(`${P}.rotate3d`, Boolean, 'rotation toggle');
     await js(`${GROUP}.querySelector('input[type=range]').focus()`);
