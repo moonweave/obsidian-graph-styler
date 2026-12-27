@@ -17,7 +17,7 @@ Made by [Moonweave](https://www.instagram.com/phd.ai.log/). [한국어 README](R
 |---|---|
 | What it changes | In `.obsidian/`: `graph.json` (colour groups; physics only for your own presets), a backup `graph.json.styler-bak`, CSS snippets `snippets/graph-styler-<preset>.css`, the enabled-snippet list in `appearance.json`, and its settings in `plugins/graph-styler/data.json`. In the vault: the PNGs you export, in `Graph Styler exports/` unless you choose another folder. |
 | What it never touches | Your notes. It does not create, edit, move or delete them. |
-| Network | None. The only link is "made by Moonweave" in the panel, which opens in your browser if you click it. |
+| Network | None. The panel's only links, "made by Moonweave" and "Ideas and bug reports" (GitHub issues), open in your browser if you click them. |
 | Requirements | Obsidian 1.4.0 or later, desktop only |
 | Languages | English and Korean; the panel follows Obsidian's language |
 | Undo | **↩︎ Restore original** in the panel, or disable the plugin (see [What does Restore restore?](#restore)) |
@@ -58,7 +58,9 @@ The option is off by default, remembered for this vault and not included in shar
 
 ### Make your own preset
 
-Expand **🎛️ Customize**, pick group colours, a background and the glow, and move the physics sliders. The graph follows as you drag. Name it and select **💾 Save as preset**; it appears under *My presets*.
+Expand **🎛️ Customize**, pick group colours, a background and the glow, and move the physics sliders. The graph follows as you drag. Name it and select **💾 Save as preset**; it appears under *My presets*. To change it later, apply it, adjust it and select **Update “name”**; the name and any saved filters stay.
+
+If you change only the sliders below the glow on a built-in preset, the saved preset keeps that preset's exact look.
 
 <img src="docs/customize.png" width="288" alt="The expanded Customize group with colour pickers, sliders and the Save as preset button" />
 
@@ -149,7 +151,7 @@ Graph Styler writes Obsidian's own colour groups, so you can see and edit them u
 
 | Your vault | Groups |
 |---|---|
-| Two or more folders with notes | Up to four folders with the most notes, as `path:"Folder"` |
+| Two or more folders with notes | Up to four folders, chosen so that as many notes as possible get a colour without one folder taking them all, as `path:"Folder/"`. Notes in subfolders count for the folder above; a chosen subfolder is listed before its parent, so it keeps its own colour. Folders inside `node_modules` are not counted. |
 | Fewer than two folders, but tags | Up to four most-used tags, as `tag:#tag` |
 | One folder, no tags | That folder |
 | No folders, no tags | Your existing groups are kept; background, glow and node colours still change |
@@ -216,7 +218,7 @@ Open the developer console (Cmd+Opt+I on macOS, Ctrl+Shift+I on Windows and Linu
 - Commands: `graph-styler:open-graph-styler`, `graph-styler:export-graph-png`, `graph-styler:open-3d-graph` (listed only while `experimental3d` is on), and `graph-styler:apply-<id>` for the preset ids `neon`, `galaxy`, `aurora`, `sunset`, `vapor`, `ocean`, `forest`, `candy`, `gold`, `cyber`, `nord`, `dracula`, `catppuccin`, `mono`.
 - Files written: `.obsidian/graph.json`, `.obsidian/graph.json.styler-bak` (first-change backup, never overwritten), `.obsidian/snippets/graph-styler-<id>.css`, `.obsidian/appearance.json` (enabled snippets), `.obsidian/plugins/graph-styler/data.json`, and exported `graph-<preset>[-<note>]-<YYYYMMDD-HHmm>[-<n>].png` in the export folder (`exportFolder`, default `Graph Styler exports`; empty = vault root). Notes are never written.
 - Settings (`data.json`): `custom` (saved presets), `exportFolder`, `openAfterExport`, `lastExport` (path of the last saved image), `exportScale` (1–4), `exportOptions` (`fit`, `aspect`: `original` \| `1:1` \| `4:5`, `caption`: `date`, `notes`, `preset`), `experimental3d` (3D graph on/off, default off), `graph3dLook` (`original` or `deep-space`, default `original`), `graph3dLayout` (`force`, `orbital` or `globe`, default `force`), `orbitalCenterPath` (optional vault path), `rotate3d` (auto-rotate, default on), `rotate3dSpeed` (rad/s, 0.02–0.6, default 0.12), `resumeSnippet` (internal).
-- Share codes: `gs1.` + base64url(JSON `{v:1, label, colors[4], bg, glow, forces}`), where `forces` holds `node`, `repel`, `dist`, `center`, `linkS`, `line`, `fade`. `gs2.` is the same with `v:2` and a `view` object holding `search`, `showTags`, `showAttachments`, `hideUnresolved`, `showOrphans`, `showArrow`. Codes never contain an id; values are clamped on import.
+- Share codes: `gs1.` + base64url(JSON `{v:1, label, colors[4], bg, glow, forces}`), where `forces` holds `node`, `repel`, `dist`, `center`, `linkS`, `line`, `fade`. An optional `base` names the built-in preset whose exact look is kept; versions up to 0.4.2 ignore it and approximate the look from the four colours. `gs2.` is the same with `v:2` and a `view` object holding `search`, `showTags`, `showAttachments`, `hideUnresolved`, `showOrphans`, `showArrow`. Codes never contain an id; values are clamped on import.
 - Network: none.
 
 ## Development and contributing

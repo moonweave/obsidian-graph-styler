@@ -9,6 +9,7 @@ const { Plugin, ItemView, Notice, Platform, PluginSettingTab, Setting, Keymap, g
 
 const AUTHOR = 'Moonweave';
 const AUTHOR_URL = 'https://github.com/moonweave';
+const FEEDBACK_URL = 'https://github.com/moonweave/obsidian-graph-styler/issues/new';
 const VIEW_TYPE = 'graph-styler-panel';
 const LIVE_ID = '__live__';
 
@@ -44,6 +45,7 @@ const STRINGS = {
     restored: '↩︎ Restored to original',
     noBackup: 'No backup found',
     by: 'made by ',
+    feedback: 'Ideas and bug reports',
     exportTitle: '🖼️ Export image',
     exportMore: 'More options',
     exportOnlyNote: 'These options only change the saved picture, not your graph.',
@@ -82,6 +84,7 @@ const STRINGS = {
     myPresets: 'My presets',
     shareCode: '📋 Share code',
     save: '💾 Save as preset',
+    update: (n) => `Update “${n}”`,
     namePh: 'Preset name',
     includeView: 'Include filters and display',
     saved: (n) => `💾 “${n}” saved`,
@@ -143,6 +146,7 @@ const STRINGS = {
     restored: '↩︎ 원래대로 복구함',
     noBackup: '백업이 없어요',
     by: 'made by ',
+    feedback: '의견·버그 보내기',
     exportTitle: '🖼️ 이미지 내보내기',
     exportMore: '옵션 더 보기',
     exportOnlyNote: '아래 옵션은 저장되는 그림에만 적용되고, 그래프 자체는 바뀌지 않습니다.',
@@ -181,6 +185,7 @@ const STRINGS = {
     myPresets: '내 프리셋',
     shareCode: '📋 공유 코드',
     save: '💾 내 프리셋으로 저장',
+    update: (n) => `“${n}” 업데이트`,
     namePh: '프리셋 이름',
     includeView: '필터·표시 설정 포함',
     saved: (n) => `💾 “${n}” 저장됨`,
@@ -401,7 +406,7 @@ function sanitizeView(view) {
   return Object.keys(out).length ? out : null;
 }
 
-// 사용자 커스텀 raw({id,label,colors[4],bg,glow,forces,view?})의 hex·범위 검증.
+// 사용자 커스텀 raw({id,label,colors[4],bg,glow,forces,view?,base?})의 hex·범위 검증.
 // data.json 손편집과 남이 준 공유 코드 모두 이걸 거친다.
 function sanitizeRaw(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
@@ -413,24 +418,26 @@ function sanitizeRaw(raw) {
   const sourceForces = source.forces && typeof source.forces === 'object' && !Array.isArray(source.forces)
     ? source.forces : {};
   const forces = {
-    node: finiteRange(sourceForces.node, DEFAULT_CUSTOM.forces.node, 0.3, 4),
+    node: finiteRange(sourceForces.node, DEFAULT_CUSTOM.forces.node, 0.1, 5),
     repel: finiteRange(sourceForces.repel, DEFAULT_CUSTOM.forces.repel, 0, 20),
     dist: finiteRange(sourceForces.dist, DEFAULT_CUSTOM.forces.dist, 30, 500),
     center: finiteRange(sourceForces.center, DEFAULT_CUSTOM.forces.center, 0, 1),
     linkS: finiteRange(sourceForces.linkS, DEFAULT_CUSTOM.forces.linkS, 0, 1),
-    line: finiteRange(sourceForces.line, DEFAULT_CUSTOM.forces.line, 0.1, 2),
-    fade: finiteRange(sourceForces.fade, DEFAULT_CUSTOM.forces.fade, 0, 3),
+    line: finiteRange(sourceForces.line, DEFAULT_CUSTOM.forces.line, 0.1, 5),
+    fade: finiteRange(sourceForces.fade, DEFAULT_CUSTOM.forces.fade, -3, 3),
   };
   const label = typeof source.label === 'string' ? source.label.trim() : '';
   const clean = { id: safePresetId(source.id), label: label || 'Custom', colors, bg: bgHex, glow: g, forces };
   const view = sanitizeView(source.view);
   if (view) clean.view = view;
+  if (Object.prototype.hasOwnProperty.call(PRESETS, source.base)) clean.base = source.base;
   return clean;
 }
 
-// 사용자 커스텀 raw → 프리셋으로 재구성.
+// 사용자 커스텀 raw → 프리셋으로 재구성. base는 색·배경·글로우를 바꾸지 않고 저장한 기본 프리셋이다.
+// 그 룩은 네 가지 색에서 다시 계산할 수 없어(Mono는 색 그룹도 없다) 기본 프리셋 것을 그대로 쓴다.
 function presetFromRaw(raw) {
-  const { id, label, colors, bg: bgHex, glow: g, forces, view } = sanitizeRaw(raw);
+  const { id, label, colors, bg: bgHex, glow: g, forces, view, base } = sanitizeRaw(raw);
   const bg = [mix(bgHex, colors[0], 0.2), mix(bgHex, colors[0], 0.08), bgHex];
   const theme = {
     circle: colors[0], fill: colors[1], tag: colors[2],
@@ -438,7 +445,10 @@ function presetFromRaw(raw) {
     unresolved: mix(bgHex, '#ffffff', 0.1),
     filter: `brightness(${(1 + g / 280).toFixed(2)}) contrast(1.06) saturate(${(1 + g / 110).toFixed(2)})`,
   };
-  return P(id, label, '🎛️', colors, forces, bg, theme, { applyForces: true, view });
+  const preset = Object.assign(P(id, label, '🎛️', colors, forces, bg, theme, { applyForces: true, view }), { glow: g });
+  if (!base) return preset;
+  const { colors: baseColors, swatch, palette } = PRESETS[base];
+  return Object.assign(preset, { base, colors: baseColors, swatch, palette: Object.assign({}, palette, { id }) });
 }
 
 const DEFAULT_CUSTOM = {
@@ -455,9 +465,11 @@ const DEFAULT_CUSTOM = {
 const SHARE_PREFIXES = ['gs1.', 'gs2.'];
 
 function encodeShareCode(raw) {
-  const { label, colors, bg, glow, forces, view } = sanitizeRaw(raw);
+  const { label, colors, bg, glow, forces, view, base } = sanitizeRaw(raw);
   const v = view ? 2 : 1;
   const payload = view ? { v, label, colors, bg, glow, forces, view } : { v, label, colors, bg, glow, forces };
+  // base를 모르는 0.4.2 이하는 이 키를 무시하고 네 가지 색으로 비슷하게 그린다.
+  if (base) payload.base = base;
   const bytes = new TextEncoder().encode(JSON.stringify(payload));
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -475,9 +487,11 @@ function decodeShareCode(code) {
     const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
     const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
     if (!data || data.v !== v) return null;
-    const { label, colors, bg, glow, forces, view } = sanitizeRaw(data);
+    const { label, colors, bg, glow, forces, view, base } = sanitizeRaw(data);
+    const shared = { label, colors, bg, glow, forces };
+    if (base) shared.base = base;
     // gs1.에 view가 끼어 있어도 버린다 — gs1. 코드는 예전과 똑같이 가져온다.
-    return v === 2 && view ? { label, colors, bg, glow, forces, view } : { label, colors, bg, glow, forces };
+    return v === 2 && view ? Object.assign(shared, { view }) : shared;
   } catch (_) {
     return null;
   }
@@ -500,6 +514,8 @@ function draftFromGraph(options) {
     },
     includeView: false,
     name: '',
+    base: null,      // 룩을 바꾸지 않은 기본 프리셋 id
+    customId: null,  // 편집 중인 내 프리셋 id
   };
 }
 
@@ -594,9 +610,10 @@ const PRESETS = {
       unresolved: '#27272a', filter: 'brightness(1.1) contrast(1.05) saturate(1.0)' }),
 };
 
+// 범위는 Obsidian 그래프 설정의 슬라이더와 같다(1.15.1). 좁으면 사용자가 쓰던 값이 미리보기만 해도 잘린다.
 const SLIDERS = [
-  ['node', 0.3, 4, 0.1], ['repel', 0, 20, 0.5], ['dist', 30, 500, 5],
-  ['center', 0, 1, 0.02], ['linkS', 0, 1, 0.02], ['line', 0.1, 2, 0.05], ['fade', 0, 3, 0.1],
+  ['node', 0.1, 5, 0.1], ['repel', 0, 20, 0.5], ['dist', 30, 500, 5],
+  ['center', 0, 1, 0.02], ['linkS', 0, 1, 0.02], ['line', 0.1, 5, 0.05], ['fade', -3, 3, 0.1],
 ];
 
 function sliderStep(value, min, step) {
@@ -974,6 +991,10 @@ class StylerView extends ItemView {
     const link = credit.createEl('a', { text: AUTHOR, href: AUTHOR_URL });
     link.setAttr('target', '_blank');
     link.setAttr('rel', 'noopener');
+    credit.createSpan({ text: ' · ' });
+    const feedback = credit.createEl('a', { text: L.feedback, href: FEEDBACK_URL });
+    feedback.setAttr('target', '_blank');
+    feedback.setAttr('rel', 'noopener');
   }
 
   // 접이식 그룹. 열림 상태는 id로 plugin.openGroups에 두어 render()가 다시 그려도 유지된다 — 그룹을 더하려면
@@ -1022,7 +1043,7 @@ class StylerView extends ItemView {
       input.value = hex;
       input.disabled = this.plugin.settings.keepColorGroups === true;
       this._groupColorInputs.push(input);
-      input.oninput = () => { draft.colors[i] = input.value; this.schedulePreview(true); };
+      input.oninput = () => { draft.colors[i] = input.value; draft.base = null; this.schedulePreview(true); };
     });
 
     // background color
@@ -1031,10 +1052,10 @@ class StylerView extends ItemView {
     const bgEl = bgRow.createEl('input');
     bgEl.type = 'color';
     bgEl.value = draft.bg;
-    bgEl.oninput = () => { draft.bg = bgEl.value; this.schedulePreview(true); };
+    bgEl.oninput = () => { draft.bg = bgEl.value; draft.base = null; this.schedulePreview(true); };
 
     // glow + force/size sliders
-    this.sliderRow(details, L.f.glow, 0, 100, 5, draft.glow, (v) => { draft.glow = v; }, true);
+    this.sliderRow(details, L.f.glow, 0, 100, 5, draft.glow, (v) => { draft.glow = v; draft.base = null; }, true);
     for (const [key, min, max, step] of SLIDERS) {
       this.sliderRow(details, L.f[key], min, max, step, draft.forces[key], (v) => { draft.forces[key] = v; });
     }
@@ -1054,6 +1075,11 @@ class StylerView extends ItemView {
     viewRow.createSpan({ text: L.includeView });
     const saveBtn = details.createEl('button', { cls: 'gs-save', text: L.save });
     saveBtn.onclick = () => this.saveCurrent();
+    const editing = this.plugin.settings.custom.find((raw) => raw.id === draft.customId);
+    if (editing) {
+      const updateBtn = details.createEl('button', { cls: 'gs-update', text: L.update(sanitizeRaw(editing).label) });
+      updateBtn.onclick = () => this.updateCurrent(editing);
+    }
   }
 
   buildShare(c) {
@@ -1260,7 +1286,7 @@ class StylerView extends ItemView {
 
   rawFromDraft(id) {
     const d = this.plugin.draft;
-    return {
+    const raw = {
       id,
       label: (d.name || 'Custom').trim() || 'Custom',
       colors: d.colors.slice(),
@@ -1268,6 +1294,8 @@ class StylerView extends ItemView {
       glow: d.glow,
       forces: { ...d.forces },
     };
+    if (d.base) raw.base = d.base;
+    return raw;
   }
 
   // rAF 스로틀: 한 프레임에 한 번만, 디스크 안 건드리는 in-memory 미리보기
@@ -1288,6 +1316,14 @@ class StylerView extends ItemView {
       const view = await this.plugin.currentViewOptions();
       if (view) raw.view = view;
     }
+    await this.plugin.saveCustom(raw);
+  }
+
+  // 이름과 저장해 둔 필터는 그대로 두고 룩과 물리만 바꾼다. 필터는 체크했을 때만 지금 것으로 바꾼다.
+  async updateCurrent(editing) {
+    const raw = Object.assign(this.rawFromDraft(editing.id), { label: editing.label });
+    const view = this.plugin.draft.includeView ? await this.plugin.currentViewOptions() : editing.view;
+    if (view) raw.view = view;
     await this.plugin.saveCustom(raw);
   }
 }
@@ -3669,9 +3705,7 @@ module.exports = class GraphStyler extends Plugin {
   async activePalette() {
     if (this.currentPreset) return this.currentPreset.palette;
     const id = await this.enabledSnippetId();
-    const preset = Object.values(PRESETS)
-      .concat((this.settings.custom || []).map((raw) => presetFromRaw(raw)))
-      .find((candidate) => candidate.id === id);
+    const preset = this.findPreset(id);
     return preset ? preset.palette : null;
   }
 
@@ -3689,9 +3723,7 @@ module.exports = class GraphStyler extends Plugin {
   }
 
   presetLabel(id) {
-    const preset = Object.values(PRESETS)
-      .concat((this.settings.custom || []).map((raw) => presetFromRaw(raw)))
-      .find((candidate) => candidate.id === id);
+    const preset = this.findPreset(id);
     return preset ? preset.label : '';
   }
 
@@ -3716,7 +3748,9 @@ module.exports = class GraphStyler extends Plugin {
   }
 
   async saveCustom(raw) {
-    this.settings.custom.push(raw);
+    const index = this.settings.custom.findIndex((saved) => saved.id === raw.id);
+    if (index < 0) this.settings.custom.push(raw);
+    else this.settings.custom[index] = raw;
     await this.saveData(this.settings);
     await this.applyPreset(presetFromRaw(raw));   // 미리보기 상태를 디스크에 확정
     this.refreshViews();
@@ -3731,6 +3765,15 @@ module.exports = class GraphStyler extends Plugin {
       customCss.setCssEnabledStatus(`graph-styler-${safePresetId(id)}`, false);
     }
     await this.removeCustomSnippet(id);
+    // 쓰던 프리셋(또는 그것을 고치던 미리보기)을 지우면 스니펫만 꺼지고 주입한 스타일이 남아, 다시 시작해야 룩이 사라졌다.
+    const current = this.currentPreset && this.currentPreset.id;
+    const editing = !!this.draft && this.draft.customId === id;
+    if (editing) this.draft.customId = null;
+    if (current === safePresetId(id) || (editing && current === LIVE_ID)) {
+      this.currentPreset = null;
+      if (this.liveStyle) this.liveStyle.textContent = '';
+      await this.refresh3d();
+    }
     this.refreshViews();
     new Notice(L.deleted);
   }
@@ -3891,8 +3934,26 @@ module.exports = class GraphStyler extends Plugin {
     } catch (e) {
       console.warn('[graph-styler] snippet restore skipped', e);
     }
+    await this.adoptEnabledPreset();
     // 한 번 쓰고 비운다. undefined → null 저장으로 0.1.7 이전 데이터의 추정도 한 번만 한다.
     await this.saveResumeSnippet(null);
+  }
+
+  // 다시 시작하면 스니펫만 켜져 있고 어떤 프리셋인지는 잊었다. 그래서 패널에 적용 표시가 없었고,
+  // 물리 슬라이더만 움직여도 색이 커스터마이즈 기본값으로 바뀌었다.
+  async adoptEnabledPreset() {
+    if (this.currentPreset) return;
+    const preset = this.findPreset(await this.enabledSnippetId());
+    if (!preset || this.currentPreset) return;
+    this.currentPreset = Object.assign({}, preset, { graph: {} });
+    this.syncDraftLook(preset);
+    this.refreshViews();
+  }
+
+  findPreset(id) {
+    return Object.values(PRESETS)
+      .concat((this.settings.custom || []).map((raw) => presetFromRaw(raw)))
+      .find((candidate) => candidate.id === id);
   }
 
   // resumeSnippet에 값을 쓰는 건 onunload뿐이다. 로드된 동안 그 값이 보이면 이전 인스턴스가 늦게 쓴 것이다.
@@ -3913,9 +3974,7 @@ module.exports = class GraphStyler extends Plugin {
   // (0.1.9: 존재하지 않는 .graph-view-content 선택자 교체, 0.3.1: iframe 입력 통과) 다시 적용하지
   // 않아도 새 CSS를 쓴다. 다시 썼으면 true.
   async refreshSnippetFile(id) {
-    const preset = Object.values(PRESETS)
-      .concat((this.settings.custom || []).map((raw) => presetFromRaw(raw)))
-      .find((candidate) => candidate.id === id);
+    const preset = this.findPreset(id);
     if (!preset) return false;
     const adapter = this.app.vault.adapter;
     const path = `${this.app.vault.configDir}/snippets/graph-styler-${id}.css`;
@@ -3968,15 +4027,66 @@ module.exports = class GraphStyler extends Plugin {
     } catch (_) { /* appearance.json may be unavailable during startup */ }
   }
 
-  // 노트가 많은 폴더 순
-  detectColorFolders() {
-    const counts = new Map();
+  // 색을 줄 폴더 max개. 하위 폴더의 노트도 위 폴더 몫으로 센다. 칠해지는 노트 수의 제곱근 합이 가장 크게 느는
+  // 폴더를 하나씩 고른다 — 넓게 덮을수록, 한 폴더에 몰리지 않을수록 커진다. 노트가 바로 든 폴더만 세던 때는
+  // 작은 폴더가 많은 vault에서 노트의 62%까지 색이 없었다.
+  detectColorFolders(max) {
+    const direct = new Map();
     for (const file of this.app.vault.getMarkdownFiles()) {
       const parent = file.parent && file.parent.path;
-      if (!parent || parent === '/') continue;
-      counts.set(parent, (counts.get(parent) || 0) + 1);
+      // node_modules 안의 문서는 사용자의 노트가 아니라 패키지에 딸린 것이다. 수백 개라 색 하나를 차지했다.
+      if (!parent || parent === '/' || parent.split('/').includes('node_modules')) continue;
+      direct.set(parent, (direct.get(parent) || 0) + 1);
     }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map((entry) => entry[0]);
+    const totals = new Map();
+    for (const [parent, count] of direct) {
+      for (let end = parent.length; end > 0; end = parent.lastIndexOf('/', end - 1)) {
+        const folder = parent.slice(0, end);
+        totals.set(folder, (totals.get(folder) || 0) + count);
+      }
+    }
+    const inside = (folder, parent) => folder.startsWith(`${parent}/`);
+    const painted = new Map(); // 고른 폴더 → 그 색으로 칠해지는 노트 수
+    while (painted.size < max) {
+      let best = null;
+      for (const [folder, total] of totals) {
+        if (painted.has(folder)) continue;
+        let own = total;
+        let parent = null;
+        for (const [chosen, count] of painted) {
+          if (inside(chosen, folder)) own -= count;
+          else if (inside(folder, chosen) && (!parent || chosen.length > parent.length)) parent = chosen;
+        }
+        if (own <= 0) continue;
+        const rest = parent ? painted.get(parent) : 0;
+        const gain = Math.sqrt(own) + Math.sqrt(rest - (parent ? own : 0)) - Math.sqrt(rest);
+        if (gain > 1e-9 && (!best || gain > best.gain + 1e-9)) best = { folder, own, parent, gain };
+      }
+      if (!best) break;
+      painted.set(best.folder, best.own);
+      if (best.parent) painted.set(best.parent, painted.get(best.parent) - best.own);
+    }
+    // Obsidian은 먼저 맞는 그룹의 색을 쓰고, 검색어를 경로 어디서나 대소문자 없이 찾는다. 'Research/'는
+    // '_templates/research/'에도 맞는다. 그래서 남은 폴더의 노트를 가장 적게 가로채는 폴더부터 놓는다.
+    // 하위 폴더가 위 폴더보다 앞에 오는 것도 이 규칙에서 나온다.
+    const left = [...painted.keys()].sort((x, y) => painted.get(y) - painted.get(x));
+    const stolen = new Map(left.map((folder) => [folder, new Map()])); // 폴더 → (주인 폴더 → 가로채는 노트 수)
+    for (const [parent, count] of direct) {
+      const owner = left.filter((folder) => parent === folder || inside(parent, folder))
+        .reduce((deepest, folder) => (folder.length > deepest.length ? folder : deepest), '');
+      if (!owner) continue;
+      const path = `${parent}/`.toLowerCase();
+      for (const folder of left) {
+        if (folder === owner || !path.includes(`${folder}/`.toLowerCase())) continue;
+        stolen.get(folder).set(owner, (stolen.get(folder).get(owner) || 0) + count);
+      }
+    }
+    const ordered = [];
+    while (left.length) {
+      const cost = left.map((folder) => left.reduce((sum, owner) => sum + (stolen.get(folder).get(owner) || 0), 0));
+      ordered.push(...left.splice(cost.indexOf(Math.min(...cost)), 1));
+    }
+    return ordered;
   }
 
   // 많이 쓰인 태그 순 (키에 '#' 포함)
@@ -3994,18 +4104,15 @@ module.exports = class GraphStyler extends Plugin {
 
   // 색 그룹 쿼리: 폴더(≥2) → 태그 → 폴더(1개)/빈값.
   // 한 vault에서 의미 있는 한 축으로만 칠해 조잡함 방지. (세션 캐시 + 변경 시 무효화)
+  // 끝의 '/'는 이름이 그 글자로 시작하는 다른 노트·폴더(note → notes.md)까지 칠하지 않게 한다.
   getColorQueries(max) {
-    if (!this._queries) {
-      const escape = (f) => `path:"${f.replace(/"/g, '\\"')}"`;
-      const folders = this.detectColorFolders();
-      if (folders.length >= 2) {
-        this._queries = folders.map(escape);
-      } else {
-        const tags = this.detectColorTags();
-        this._queries = tags.length ? tags.map((t) => `tag:${t}`) : folders.map(escape);
-      }
+    if (!this._queries || this._queries.max !== max) {
+      const escape = (f) => `path:"${f.replace(/"/g, '\\"')}/"`;
+      const folders = this.detectColorFolders(max);
+      const tags = folders.length >= 2 ? [] : this.detectColorTags();
+      this._queries = { max, list: tags.length ? tags.slice(0, max).map((t) => `tag:${t}`) : folders.map(escape) };
     }
-    return this._queries.slice(0, max);
+    return this._queries.list;
   }
 
   // 빠른 연속 호출(라이브 드래그)을 직렬화 → graph.json 동시쓰기 레이스 방지 (latest-wins)
@@ -4064,8 +4171,7 @@ module.exports = class GraphStyler extends Plugin {
       this.currentPreset = Object.assign({}, preset, { graph: Object.assign({}, graphOptions) });
       if (!live && this.draft) {
         this.draft.forces = draftFromGraph(merged).forces;
-        this.draft.bg = preset.palette.bg3;
-        if (preset.colors.length) this.draft.colors = preset.colors.slice();
+        this.syncDraftLook(preset);
       }
       if (!live) this.refreshViews();
       if (!live) await this.refresh3d();
@@ -4074,6 +4180,15 @@ module.exports = class GraphStyler extends Plugin {
       console.error('[graph-styler] apply failed', e);
       if (!live) new Notice(L.failed);
     }
+  }
+
+  syncDraftLook(preset) {
+    this.draft.bg = preset.palette.bg3;
+    if (preset.colors.length) this.draft.colors = preset.colors.slice();
+    if (preset.glow !== undefined) this.draft.glow = preset.glow;
+    this.draft.base = PRESETS[preset.id] === preset ? preset.id : preset.base || null;
+    const custom = this.settings.custom.find((raw) => safePresetId(raw.id) === preset.id);
+    this.draft.customId = custom ? custom.id : null;
   }
 
   async backupOnce() {

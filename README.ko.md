@@ -18,7 +18,7 @@ Graph Styler는 Obsidian 그래프 뷰의 색과 글로우를 프리셋 하나�
 <tr><th width="24%">항목</th><th>내용</th></tr>
 <tr><td>바꾸는 파일</td><td><code>.obsidian/</code> 안의 <code>graph.json</code>(색 그룹, 물리 설정은 내 프리셋을 적용할 때만), 백업 <code>graph.json.styler-bak</code>, CSS 스니펫 <code>snippets/graph-styler-&lt;프리셋&gt;.css</code>, <code>appearance.json</code>의 켜진 스니펫 목록, 플러그인 설정 <code>plugins/graph-styler/data.json</code>. vault 안에는 내보낸 PNG(다른 폴더를 고르지 않으면 <code>Graph Styler exports/</code>).</td></tr>
 <tr><td>건드리지 않는 것</td><td>노트. 노트는 만들거나 고치거나 옮기거나 지우지 않습니다.</td></tr>
-<tr><td>네트워크</td><td>쓰지 않습니다. 패널의 "made by Moonweave" 링크는 누를 때만 브라우저에서 열립니다.</td></tr>
+<tr><td>네트워크</td><td>쓰지 않습니다. 패널의 "made by Moonweave"와 "의견·버그 보내기"(GitHub 이슈) 링크는 누를 때만 브라우저에서 열립니다.</td></tr>
 <tr><td>요구 사항</td><td>Obsidian 1.4.0 이상, 데스크톱 전용</td></tr>
 <tr><td>언어</td><td>한국어, 영어(Obsidian 언어 설정을 따름)</td></tr>
 <tr><td>되돌리기</td><td>패널의 <strong>↩︎ 원래대로 되돌리기</strong>, 또는 플러그인 끄기(<a href="#restore">되돌리기는 무엇을 되돌리나요?</a> 참고)</td></tr>
@@ -60,7 +60,9 @@ Obsidian에서 **설정 → 커뮤니티 플러그인 → 탐색**을 열고 "Gr
 
 ### 내 프리셋 만들기
 
-접혀 있는 **🎛️ 커스터마이즈**를 펼쳐 그룹 색, 배경, 글로우를 고르고 물리 슬라이더를 움직이면 그래프가 바로 따라 바뀝니다. 이름을 붙이고 **💾 내 프리셋으로 저장**을 누르면 *내 프리셋*에 추가됩니다.
+접혀 있는 **🎛️ 커스터마이즈**를 펼쳐 그룹 색, 배경, 글로우를 고르고 물리 슬라이더를 움직이면 그래프가 바로 따라 바뀝니다. 이름을 붙이고 **💾 내 프리셋으로 저장**을 누르면 *내 프리셋*에 추가됩니다. 나중에 고치려면 그 프리셋을 적용하고 값을 바꾼 뒤 **“이름” 업데이트**를 누르세요. 이름과 저장해 둔 필터는 그대로 남습니다.
+
+기본 프리셋에서 글로우 아래의 슬라이더만 바꿔 저장하면 그 프리셋의 모습이 그대로 유지됩니다.
 
 <img src="docs/customize-ko.png" width="288" alt="색 선택, 슬라이더, 내 프리셋으로 저장 버튼이 있는 펼쳐진 커스터마이즈 그룹" />
 
@@ -151,7 +153,7 @@ Graph Styler는 Obsidian의 색 그룹을 그대로 쓰므로, 그래프 뷰 설
 
 | vault 상태 | 만들어지는 그룹 |
 |---|---|
-| 노트가 든 폴더가 2개 이상 | 노트가 많은 폴더 최대 4개(`path:"폴더"`) |
+| 노트가 든 폴더가 2개 이상 | 폴더 최대 4개(`path:"폴더/"`). 되도록 많은 노트에 색이 가면서 한 폴더에 몰리지 않게 고릅니다. 하위 폴더의 노트는 위 폴더에 포함해 세고, 함께 고른 하위 폴더는 위 폴더보다 앞에 두어 제 색을 받습니다. `node_modules` 안의 폴더는 세지 않습니다. |
 | 폴더는 2개 미만이고 태그가 있음 | 많이 쓴 태그 최대 4개(`tag:#태그`) |
 | 폴더 1개, 태그 없음 | 그 폴더 |
 | 폴더도 태그도 없음 | 기존 그룹 유지. 배경, 글로우, 노드 색은 바뀜 |
@@ -218,7 +220,7 @@ vault 안의 `Graph Styler exports` 폴더(또는 **이미지 저장 폴더**에
 - 명령: `graph-styler:open-graph-styler`, `graph-styler:export-graph-png`, `graph-styler:open-3d-graph`(`experimental3d`가 켜져 있을 때만 보임), 그리고 프리셋 id별 `graph-styler:apply-<id>`(`neon`, `galaxy`, `aurora`, `sunset`, `vapor`, `ocean`, `forest`, `candy`, `gold`, `cyber`, `nord`, `dracula`, `catppuccin`, `mono`).
 - 쓰는 파일: `.obsidian/graph.json`, `.obsidian/graph.json.styler-bak`(처음 바꾸기 전 백업, 덮어쓰지 않음), `.obsidian/snippets/graph-styler-<id>.css`, `.obsidian/appearance.json`(켜진 스니펫), `.obsidian/plugins/graph-styler/data.json`, 내보내기 폴더(`exportFolder`, 기본 `Graph Styler exports`, 비우면 vault 맨 위)의 `graph-<프리셋>[-<노트>]-<YYYYMMDD-HHmm>[-<n>].png`. 노트는 쓰지 않습니다.
 - 설정(`data.json`): `custom`(저장한 프리셋), `exportFolder`, `openAfterExport`, `lastExport`(마지막으로 저장한 이미지 경로), `exportScale`(1–4), `exportOptions`(`fit`, `aspect`: `original` \| `1:1` \| `4:5`, `caption`: `date`, `notes`, `preset`), `experimental3d`(3D 그래프 켜기, 기본 꺼짐), `graph3dLook`(`original` 또는 `deep-space`, 기본 `original`), `graph3dLayout`(`force`, `orbital`, `globe`, 기본 `force`), `orbitalCenterPath`(선택 사항인 vault 경로), `rotate3d`(자동 회전, 기본 켜짐), `rotate3dSpeed`(rad/s, 0.02–0.6, 기본 0.12), `resumeSnippet`(내부용).
-- 공유 코드: `gs1.` + base64url(JSON `{v:1, label, colors[4], bg, glow, forces}`). `forces`에는 `node`, `repel`, `dist`, `center`, `linkS`, `line`, `fade`가 들어갑니다. `gs2.`는 `v:2`이고 `search`, `showTags`, `showAttachments`, `hideUnresolved`, `showOrphans`, `showArrow`를 담은 `view`가 추가됩니다. 코드에는 id가 없으며 가져올 때 값을 허용 범위 안으로 맞춥니다.
+- 공유 코드: `gs1.` + base64url(JSON `{v:1, label, colors[4], bg, glow, forces}`). `forces`에는 `node`, `repel`, `dist`, `center`, `linkS`, `line`, `fade`가 들어갑니다. 선택 항목 `base`는 모습을 그대로 쓸 기본 프리셋 id입니다. 0.4.2 이하는 이를 무시하고 네 가지 색으로 비슷하게 그립니다. `gs2.`는 `v:2`이고 `search`, `showTags`, `showAttachments`, `hideUnresolved`, `showOrphans`, `showArrow`를 담은 `view`가 추가됩니다. 코드에는 id가 없으며 가져올 때 값을 허용 범위 안으로 맞춥니다.
 - 네트워크: 쓰지 않음.
 
 ## 개발과 기여
