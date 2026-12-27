@@ -4031,13 +4031,18 @@ module.exports = class GraphStyler extends Plugin {
   // 폴더를 하나씩 고른다 — 넓게 덮을수록, 한 폴더에 몰리지 않을수록 커진다. 노트가 바로 든 폴더만 세던 때는
   // 작은 폴더가 많은 vault에서 노트의 62%까지 색이 없었다.
   detectColorFolders(max) {
-    const totals = new Map();
+    const direct = new Map();
     for (const file of this.app.vault.getMarkdownFiles()) {
       const parent = file.parent && file.parent.path;
-      if (!parent || parent === '/') continue;
+      // node_modules 안의 문서는 사용자의 노트가 아니라 패키지에 딸린 것이다. 수백 개라 색 하나를 차지했다.
+      if (!parent || parent === '/' || parent.split('/').includes('node_modules')) continue;
+      direct.set(parent, (direct.get(parent) || 0) + 1);
+    }
+    const totals = new Map();
+    for (const [parent, count] of direct) {
       for (let end = parent.length; end > 0; end = parent.lastIndexOf('/', end - 1)) {
         const folder = parent.slice(0, end);
-        totals.set(folder, (totals.get(folder) || 0) + 1);
+        totals.set(folder, (totals.get(folder) || 0) + count);
       }
     }
     const inside = (folder, parent) => folder.startsWith(`${parent}/`);
@@ -4061,12 +4066,25 @@ module.exports = class GraphStyler extends Plugin {
       painted.set(best.folder, best.own);
       if (best.parent) painted.set(best.parent, painted.get(best.parent) - best.own);
     }
-    // Obsidian은 먼저 맞는 그룹의 색을 쓴다. 하위 폴더가 위 폴더보다 앞에 와야 제 색을 받는다.
+    // Obsidian은 먼저 맞는 그룹의 색을 쓰고, 검색어를 경로 어디서나 대소문자 없이 찾는다. 'Research/'는
+    // '_templates/research/'에도 맞는다. 그래서 남은 폴더의 노트를 가장 적게 가로채는 폴더부터 놓는다.
+    // 하위 폴더가 위 폴더보다 앞에 오는 것도 이 규칙에서 나온다.
     const left = [...painted.keys()].sort((x, y) => painted.get(y) - painted.get(x));
+    const stolen = new Map(left.map((folder) => [folder, new Map()])); // 폴더 → (주인 폴더 → 가로채는 노트 수)
+    for (const [parent, count] of direct) {
+      const owner = left.filter((folder) => parent === folder || inside(parent, folder))
+        .reduce((deepest, folder) => (folder.length > deepest.length ? folder : deepest), '');
+      if (!owner) continue;
+      const path = `${parent}/`.toLowerCase();
+      for (const folder of left) {
+        if (folder === owner || !path.includes(`${folder}/`.toLowerCase())) continue;
+        stolen.get(folder).set(owner, (stolen.get(folder).get(owner) || 0) + count);
+      }
+    }
     const ordered = [];
     while (left.length) {
-      const next = left.findIndex((folder) => !left.some((other) => inside(other, folder)));
-      ordered.push(...left.splice(next, 1));
+      const cost = left.map((folder) => left.reduce((sum, owner) => sum + (stolen.get(folder).get(owner) || 0), 0));
+      ordered.push(...left.splice(cost.indexOf(Math.min(...cost)), 1));
     }
     return ordered;
   }

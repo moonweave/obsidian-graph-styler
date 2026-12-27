@@ -151,7 +151,7 @@ Graph Styler writes Obsidian's own colour groups, so you can see and edit them u
 
 | Your vault | Groups |
 |---|---|
-| Two or more folders with notes | Up to four folders, chosen so that as many notes as possible get a colour without one folder taking them all, as `path:"Folder/"`. Notes in subfolders count for the folder above; a chosen subfolder is listed before its parent, so it keeps its own colour. |
+| Two or more folders with notes | Up to four folders, chosen so that as many notes as possible get a colour without one folder taking them all, as `path:"Folder/"`. Notes in subfolders count for the folder above; a chosen subfolder is listed before its parent, so it keeps its own colour. Folders inside `node_modules` are not counted. |
 | Fewer than two folders, but tags | Up to four most-used tags, as `tag:#tag` |
 | One folder, no tags | That folder |
 | No folders, no tags | Your existing groups are kept; background, glow and node colours still change |

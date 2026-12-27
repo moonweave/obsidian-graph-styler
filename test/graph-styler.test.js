@@ -2331,4 +2331,11 @@ const mine = () => ({
   Object.assign(scattered, { Daily: 20, Inbox: 5, People: 8 });
   assert.deepStrictEqual(queriesFor(scattered), ['path:"Projects/"', 'path:"Daily/"', 'path:"People/"', 'path:"Inbox/"']);
   assert.deepStrictEqual(queriesFor({ 'A "b"': 2, C: 1 }), ['path:"A \\"b\\"/"', 'path:"C/"']);
+  // Obsidian matches the text anywhere in the path, ignoring case: "Research/" also matches "_templates/research/".
+  const groupOf = (queries, folder) => queries.find((query) => `${folder}/`.toLowerCase().includes(query.slice(6, -1).toLowerCase()));
+  const templates = queriesFor({ Research: 50, '_templates/research': 20, '_templates/reference': 9, '_templates/a': 8, Daily: 40, People: 30 });
+  assert.strictEqual(groupOf(templates, 'Research'), 'path:"Research/"');
+  assert.strictEqual(groupOf(templates, '_templates/research'), 'path:"_templates/"');
+  // Packages' own documents are not the user's notes and get no colour of their own.
+  assert.deepStrictEqual(queriesFor({ Notes: 5, Daily: 3, 'app/node_modules/a': 90, 'node_modules/b': 80 }), ['path:"Notes/"', 'path:"Daily/"']);
 })().catch((error) => { console.error(error); process.exitCode = 1; });
