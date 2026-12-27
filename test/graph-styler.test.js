@@ -3,7 +3,8 @@ const fs = require('fs');
 const Module = require('module');
 const path = require('path');
 
-global.window = { localStorage: { getItem: () => '' } };
+let reducedMotion = false;
+global.window = { localStorage: { getItem: () => '' }, matchMedia: (query) => ({ matches: reducedMotion && query.includes('reduce') }) };
 global.navigator = { language: 'en' };
 global.document = {
   head: {
@@ -22,30 +23,10 @@ class Plugin {
   registerView() {}
   addRibbonIcon() {}
   addCommand() {}
-  addSettingTab() {}
   registerEvent() {}
 }
 
 class ItemView { constructor() { this.contentEl = { win: { performance } }; } }
-class PluginSettingTab {
-  constructor(app, plugin) {
-    this.app = app;
-    this.plugin = plugin;
-  }
-}
-// Chainable like Obsidian's Setting; keeps the toggle so a test can flip it as the Settings tab would.
-class Setting {
-  constructor() { Setting.made.push(this); }
-  setName(name) { this.name = name; return this; }
-  setDesc(desc) { this.desc = desc; return this; }
-  setHeading() { this.heading = true; return this; }
-  addToggle(build) {
-    this.toggle = { setValue(value) { this.value = value; return this; }, onChange(fn) { this.change = fn; return this; } };
-    build(this.toggle);
-    return this;
-  }
-}
-Setting.made = [];
 
 const notices = [];
 // Notices built from a fragment (the export notice with its buttons) are recorded by their first line;
@@ -55,7 +36,7 @@ const originalLoad = Module._load;
 Module._load = function load(request, parent, isMain) {
   if (request === 'obsidian') {
     return {
-      Plugin, ItemView, PluginSettingTab, Setting, Platform: { isMacOS: true },
+      Plugin, ItemView, Platform: { isMacOS: true },
       Notice: class Notice {
         constructor(message, duration) {
           notices.push(typeof message === 'string' ? message : message.children[0].text);
@@ -696,24 +677,21 @@ async function plugin3d() {
   const plugin = new GraphStyler(app);
   const factories = {};
   plugin.registerView = (type, make) => { factories[type] = make; };
-  let settingTab = null;
-  plugin.addSettingTab = (t) => { settingTab = t; };
   plugin.loadData = async () => ({ custom: [] });
   plugin.saveData = async () => {};
   await plugin.onload();
   const panel = factories['graph-styler-panel']({});
   panel.contentEl = new FakeEl('div');
   const leaves3d = [];
-  const counts = { detached: 0, revealed: 0, opened: 0 };
+  const counts = { revealed: 0 };
   // A new tab gets its view a tick later, as setViewState is async in Obsidian. There is no DOM or WebGL here, so
-  // onOpen (which builds the canvas) only records that it ran.
+  // onOpen (which builds the canvas) does nothing.
   const newLeaf = () => {
     const leaf = {
-      detach() { counts.detached += 1; leaves3d.splice(leaves3d.indexOf(leaf), 1); },
       async setViewState(state) {
         await Promise.resolve();
         leaf.view = factories[state.type](leaf);
-        leaf.view.onOpen = async () => { counts.opened += 1; };
+        leaf.view.onOpen = async () => {};
         leaves3d.push(leaf);
       },
     };
@@ -723,7 +701,7 @@ async function plugin3d() {
     : type === 'graph-styler-3d' ? leaves3d.slice() : []);
   app.workspace.getLeaf = () => newLeaf();
   app.workspace.revealLeaf = () => { counts.revealed += 1; };
-  return { plugin, panel, leaves3d, counts, newLeaf, settingTab: () => settingTab };
+  return { plugin, panel, leaves3d, counts };
 }
 
 function fakeCanvas() {
@@ -1411,7 +1389,7 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
       'gs-group', 'gs-group', 'gs-group', 'gs-group', 'gs-footer', 'gs-credit']);
     assert.strictEqual(empty.panel.querySelector('.gs-grid').children.length, 14);
     assert.deepStrictEqual(empty.panel.children.filter((el) => el.tag === 'details')
-      .map((el) => el.children[0].text), ['🎛️ Customize', '📋 Share code', '🖼️ Export image', '🧊 3D (experimental)']);
+      .map((el) => el.children[0].text), ['🎛️ Customize', '📋 Share code', '🖼️ Export image', '🧊 3D graph']);
     assert.ok(empty.panel.children.filter((el) => el.tag === 'details').every((el) => !el.open), 'groups start closed');
     // My presets only shows a heading when there is something under it.
     assert.ok(!empty.panel.walk().some((el) => el.text === 'My presets'));
@@ -1457,21 +1435,19 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
       .filter(([en, koNode]) => en.text && !koNode.text);
     assert.deepStrictEqual(blank.map(([en]) => en.text), []);
     assert.deepStrictEqual(ko.panel.children.filter((el) => el.tag === 'details').map((el) => el.children[0].text),
-      ['🎛️ 커스터마이즈', '📋 공유 코드', '🖼️ 이미지 내보내기', '🧊 3D (실험)']);
+      ['🎛️ 커스터마이즈', '📋 공유 코드', '🖼️ 이미지 내보내기', '🧊 3D 그래프']);
     assert.ok(ko.panel.walk().some((el) => el.text === '옵션 더 보기'));
   }
 
-  // The 3D group: only the on/off toggle (the same experimental3d setting as the Settings tab) until 3D is on, then
-  // Open, Auto-rotate and Rotation speed. Changes reach open 3D tabs at once; the slider saves when released.
+  // The 3D group: Open, Look, Layout, Auto-rotate and Rotation speed, and the center controls in Orbital only. Changes reach open 3D tabs at once; the slider saves when released.
   {
     const render3d = async (Plugin, data = {}) => {
       const { app } = makeHarness();
+      app.vault.getAbstractFileByPath = () => null;
       const plugin = new Plugin(app);
       const factories = {};
       plugin.registerView = (type, make) => { factories[type] = make; };
       const saved = [];
-      let settingTab = null;
-      plugin.addSettingTab = (t) => { settingTab = t; };
       plugin.loadData = async () => Object.assign({ custom: [] }, data);
       plugin.saveData = async (settings) => { saved.push(JSON.parse(JSON.stringify(settings))); };
       await plugin.onload();
@@ -1483,31 +1459,17 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
       plugin.views3d = () => tabs;
       view.render();
       const group = () => view.contentEl.children.find((el) => el.tag === 'details' && el.children[0].text.includes('3D'));
-      return { plugin, view, saved, tabs, group, factories, settingTab: () => settingTab };
+      return { plugin, view, saved, tabs, group, factories };
     };
     const inputs = (group) => group.walk().filter((el) => el.tag === 'input');
 
-    const off = await render3d(GraphStyler);
-    notices.length = 0;
+    // A vault that never touched 3D, or had the old switch off, gets the whole group.
+    const off = await render3d(GraphStyler, { experimental3d: false });
     let g = off.group();
     assert.ok(!g.open, 'the 3D group starts closed');
-    assert.deepStrictEqual(inputs(g).map((el) => [el.type, el.checked]), [['checkbox', false]]);
-    assert.ok(g.walk().some((el) => el.text === '3D graph view'));
-    assert.ok(!g.walk().some((el) => el.text === 'Open 3D graph'), 'nothing but the toggle while 3D is off');
-
-    // Turning it on in the panel saves the shared setting and re-renders the group with its controls.
-    inputs(g)[0].checked = true;
-    await inputs(g)[0].onchange();
-    assert.strictEqual(off.plugin.settings.experimental3d, true);
-    assert.strictEqual(off.saved[off.saved.length - 1].experimental3d, true);
-    assert.deepStrictEqual(notices, [], 'no "use the command palette" notice from the panel: its Open button is right there');
-    g = off.group();
-    const [onBox, rotateBox, speed] = inputs(g);
-    const center = g.walk().find((el) => el.text === 'Choose note…');
-    const centerSection = g.walk().find((el) => el.cls.has('gs-3d-center-section'));
-    assert.deepStrictEqual([onBox.checked, center.tag, center.disabled, rotateBox.type, rotateBox.checked, speed.type],
-      [true, 'button', true, 'checkbox', true, 'range']);
-    assert.strictEqual(centerSection.style.display, 'block', 'the Orbital center heading and controls use normal block flow');
+    const [rotateBox, speed] = inputs(g);
+    assert.deepStrictEqual(inputs(g).map((el) => el.type), ['checkbox', 'range']);
+    assert.strictEqual(rotateBox.checked, true);
     const selects = g.walk().filter((el) => el.tag === 'select');
     assert.deepStrictEqual(selects.map((el) => el.value), ['original', 'force'], 'Look and Layout default to the current appearance');
     assert.deepStrictEqual([speed.min, speed.max, speed.step, speed.value, speed.disabled], ['0.02', '0.6', '0.01', '0.12', false]);
@@ -1538,13 +1500,16 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
 
     // Round trip: a new plugin instance reads the saved values back into the same controls.
     const back = await render3d(GraphStyler, off.saved[off.saved.length - 1]);
-    const [onAgain, rotateAgain, speedAgain] = inputs(back.group());
-    const centerAgain = back.group().walk().find((el) => el.text === 'Choose note…');
-    assert.deepStrictEqual([onAgain.checked, rotateAgain.checked, speedAgain.value, speedAgain.disabled], [true, false, '0.3', true]);
-    assert.strictEqual(centerAgain.disabled, true);
+    const [rotateAgain, speedAgain] = inputs(back.group());
+    assert.deepStrictEqual([rotateAgain.checked, speedAgain.value, speedAgain.disabled], [false, '0.3', true]);
     // Damaged values fall back to the defaults.
-    const damaged = await render3d(GraphStyler, { experimental3d: true, rotate3d: 'no', rotate3dSpeed: 'fast' });
+    const damaged = await render3d(GraphStyler, { rotate3d: 'no', rotate3dSpeed: 'fast' });
     assert.deepStrictEqual([damaged.plugin.rotate3d, damaged.plugin.rotate3dSpeed], [true, 0.12]);
+    // Reduce motion in the operating system: no rotation until it is asked for.
+    reducedMotion = true;
+    assert.strictEqual((await render3d(GraphStyler)).plugin.rotate3d, false);
+    assert.strictEqual((await render3d(GraphStyler, { rotate3d: true })).plugin.rotate3d, true);
+    reducedMotion = false;
 
     // The 3D view turns at the saved speed, stops when Auto-rotate is off, and eases back in when it is turned on.
     const v = back.factories['graph-styler-3d']({});
@@ -1558,51 +1523,17 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
     assert.ok(v.rotationSpeed(t) < 0.01, 'starts from standstill');
     assert.ok(Math.abs(v.rotationSpeed(t + 1600) - 0.3) < 1e-9, 'reaches the set speed after the ease');
 
-    // The Settings tab toggle and the panel toggle are the same setting: turning it off in Settings re-renders
-    // the panel without the controls; turning it on there still points to the command.
-    const settingTab = back.settingTab();
-    settingTab.containerEl = new FakeEl('div');
-    Setting.made.length = 0;
-    settingTab.display();
-    const toggleRow = Setting.made.find((row) => row.toggle);
-    assert.deepStrictEqual([toggleRow.name, toggleRow.toggle.value], ['3D graph view', true]);
-    notices.length = 0;
-    await toggleRow.toggle.change(false);
-    assert.deepStrictEqual(inputs(back.group()).map((el) => [el.type, el.checked]), [['checkbox', false]]);
-    await toggleRow.toggle.change(true);
-    assert.deepStrictEqual(notices, ['Open it from the command palette: “Graph Styler: Open 3D graph”']);
-    assert.deepStrictEqual(inputs(back.group()).map((el) => el.type), ['checkbox', 'checkbox', 'range']);
+    // The center controls belong to the Orbital layout, so they are not there in the others.
+    const centerButtons = (r) => r.group().walk().filter((el) => ['Choose note…', 'Automatic'].includes(el.text)).map((el) => !!el.disabled);
+    for (const [data, want] of [[{}, []], [{ graph3dLayout: 'globe' }, []], [{ graph3dLayout: 'orbital' }, [false, true]],
+      [{ graph3dLayout: 'orbital', orbitalCenterPath: 'Gone.md' }, [false, false]]]) {
+      assert.deepStrictEqual(centerButtons(await render3d(GraphStyler, data)), want, JSON.stringify(data));
+    }
 
     // Korean labels.
-    const ko = await render3d(loadGraphStylerIn('ko'), { experimental3d: true });
+    const ko = await render3d(loadGraphStylerIn('ko'), { graph3dLayout: 'orbital' });
     const koTexts = ko.group().walk().map((el) => el.text).filter(Boolean);
-    for (const text of ['🧊 3D (실험)', '3D 그래프 보기', '3D 그래프 열기', '화면 분위기', '노드 배치', '궤도 중심 노트', '자동 회전', '회전 속도']) assert.ok(koTexts.includes(text), `missing ko text: ${text}`);
-  }
-
-  // Switching 3D on never closes an open (restored) 3D tab, from the panel (no notice) or from the Settings tab
-  // (notice); switching it off does.
-  {
-    const t = await plugin3d();
-    await t.newLeaf().setViewState({ type: 'graph-styler-3d' });
-    notices.length = 0;
-    await t.plugin.setExperimental3d(true, false);
-    assert.deepStrictEqual([t.counts.detached, t.leaves3d.length, notices.length], [0, 1, 0]);
-    await t.plugin.setExperimental3d(true);
-    assert.deepStrictEqual([t.counts.detached, t.leaves3d.length, notices], [0, 1, ['Open it from the command palette: “Graph Styler: Open 3D graph”']]);
-    await t.plugin.setExperimental3d(false);
-    assert.deepStrictEqual([t.counts.detached, t.leaves3d.length], [1, 0]);
-
-    // A tab restored while 3D was off only shows "turned off"; switching on reopens it in place so it draws.
-    // A tab that already draws (has its canvas) is left alone.
-    await t.newLeaf().setViewState({ type: 'graph-styler-3d' });
-    await t.newLeaf().setViewState({ type: 'graph-styler-3d' });
-    const [restored, drawing] = t.leaves3d.map((leaf) => leaf.view);
-    drawing.canvas = {};
-    const reopened = [];
-    restored.onOpen = async () => { reopened.push('restored'); };
-    drawing.onOpen = async () => { reopened.push('drawing'); };
-    await t.plugin.setExperimental3d(true, false);
-    assert.deepStrictEqual([reopened, t.leaves3d.length, t.counts.detached], [['restored'], 2, 1]);
+    for (const text of ['🧊 3D 그래프', '3D 그래프 열기', '화면 분위기', '노드 배치', '궤도 중심 노트', '노트 선택…', '자동 회전', '회전 속도']) assert.ok(koTexts.includes(text), `missing ko text: ${text}`);
   }
 
   // Graph 3D controls merge and serialize vault settings, then synchronize every open 3D view.
@@ -1640,23 +1571,23 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
     assert.strictEqual(t.counts.revealed, 2);
   }
 
-  // The 3D switch keeps the keyboard focus across the panel re-render it triggers, both ways.
+  // Look and Layout keep the keyboard focus across the panel re-render they trigger.
   {
     const t = await plugin3d();
     t.panel.render();
-    for (const want of [true, false]) {
-      const before = t.panel.contentEl.querySelector('.gs-3d-switch');
-      before.checked = want;
+    for (const [cls, value] of [['.gs-3d-look', 'deep-space'], ['.gs-3d-layout', 'orbital'], ['.gs-3d-layout', 'force']]) {
+      const before = t.panel.contentEl.querySelector(cls);
+      before.value = value;
       FakeEl.focused = null;
       await before.onchange();
-      const after = t.panel.contentEl.querySelector('.gs-3d-switch');
-      assert.ok(after !== before && FakeEl.focused === after, `focus moves to the re-rendered switch (${want})`);
-      assert.strictEqual(after.checked, want);
+      const after = t.panel.contentEl.querySelector(cls);
+      assert.ok(after !== before && FakeEl.focused === after, `focus moves to the re-rendered ${cls} (${value})`);
+      assert.strictEqual(after.value, value);
     }
   }
 
   // The real views3d() keeps only 3D views; the speed is clamped (0 and below → the minimum, so Auto-rotate stays
-  // the only off switch); what the panel switch sets is what the Settings tab shows.
+  // the only off switch).
   {
     const t = await plugin3d();
     await t.plugin.open3d();
@@ -1681,21 +1612,6 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
     assert.strictEqual(real.rotationSpeed(performance.now()), 0.02);
     t.plugin.rotate3d = false;
     assert.strictEqual(real.rotationSpeed(performance.now()), 0);
-
-    const settingValue = () => {
-      const tab = t.settingTab();
-      tab.containerEl = new FakeEl('div');
-      Setting.made.length = 0;
-      tab.display();
-      return Setting.made.find((row) => row.toggle).toggle.value;
-    };
-    t.panel.render();
-    for (const want of [true, false]) {
-      const box = t.panel.contentEl.querySelector('.gs-3d-switch');
-      box.checked = want;
-      await box.onchange();
-      assert.strictEqual(settingValue(), want, `panel → Settings tab (${want})`);
-    }
   }
 
   // The GL texture limit caps the scale.

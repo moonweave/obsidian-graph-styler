@@ -71,7 +71,6 @@ async function main() {
     await js(`(async () => {
       const plugin = app.plugins.plugins['graph-styler'];
       if (!plugin) throw new Error('Graph Styler is not enabled in this test vault');
-      await plugin.setExperimental3d(true, false);
       await plugin.open3d();
       return true;
     })()`);
@@ -144,11 +143,11 @@ async function main() {
       if (group) group.open = true;
       const selects = group ? [...group.querySelectorAll('select')] : [];
       return { group: !!group, look: selects[0]?.value, layout: selects[1]?.value,
-        center: !!panel?.querySelector('.gs-3d-center'), centerDisabled: panel?.querySelector('.gs-3d-center')?.disabled };
+        center: !!panel?.querySelector('.gs-3d-center') };
     })()`);
-    record('sidebar Look/Layout and search-picker controls exist', panel);
+    record('sidebar Look/Layout controls exist, without the Orbital center in Globe', panel);
     console.log('sidebar checked');
-    assert.ok(panel.group && panel.center && panel.centerDisabled);
+    assert.ok(panel.group && !panel.center);
     assert.deepStrictEqual([panel.look, panel.layout], ['deep-space', 'globe']);
 
     await js(`(() => {

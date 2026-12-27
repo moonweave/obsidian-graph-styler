@@ -1,6 +1,6 @@
 'use strict';
 
-// 3D graph (experimental): data extraction, colour-group matching, start positions, and layout invariants.
+// 3D graph: data extraction, colour-group matching, start positions, and layout invariants.
 // The view itself needs WebGL and a running Obsidian; scripts/input-smoke.js and the release checks cover it.
 
 const assert = require('assert');
@@ -14,7 +14,7 @@ global.document = { head: { createEl: () => ({ remove() {} }) } };
 const originalLoad = Module._load;
 Module._load = function load(request, parent, isMain) {
   if (request === 'obsidian') {
-    return { Plugin: class {}, ItemView: class {}, PluginSettingTab: class {}, Setting: class {}, Notice: class {}, FuzzySuggestModal: class { setPlaceholder() {} } };
+    return { Plugin: class {}, ItemView: class {}, Notice: class {}, FuzzySuggestModal: class { setPlaceholder() {} } };
   }
   return originalLoad.call(this, request, parent, isMain);
 };
@@ -125,7 +125,7 @@ function stubView() {
     clearTimeout() {},
   };
   const doc = { hidden: false };
-  const view = new Graph3DView({}, { settings: { experimental3d: true }, rotate3d: true, rotate3dSpeed: 0.12 });
+  const view = new Graph3DView({}, { settings: {}, rotate3d: true, rotate3dSpeed: 0.12 });
   view.contentEl = { win, doc };
   const handlers = {};
   const targets = {};
@@ -318,7 +318,7 @@ function stubView() {
   const { view, handlers, targets, win, doc } = stubView();
   const observed = [];
   win.ResizeObserver = class { constructor(cb) { this.cb = cb; } observe(el) { observed.push(el); } disconnect() {} };
-  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}) });
+  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}), createEl: el });
   Object.assign(view.contentEl, { empty() {}, addClass() {}, createEl: (tag) => el(tag), createDiv: () => el('div') });
   view.app = { workspace: { on: () => ({}) }, vault: { on: () => ({}) } };
   view.registerEvent = () => {};
@@ -386,7 +386,7 @@ function stubView() {
   win.ResizeObserver = class { constructor(cb) { resized = cb; } observe() {} disconnect() {} };
   view.app = { workspace: { on: () => ({}) }, vault: { on: () => ({}) } };
   view.registerEvent = () => {};
-  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}) });
+  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}), createEl: el });
   Object.assign(view.contentEl, { empty() {}, addClass() {}, createEl: (tag) => el(tag), createDiv: () => el('div') });
   view.build = async () => {};
   view.onOpen().then(() => {
@@ -511,12 +511,21 @@ function uploads(calls) {
   view.data = { n: 3, deg: Uint32Array.from([0, 4, 9]) };
   view.files = [{ path: 'a.md' }, { path: 'b.md' }, { path: 'c.md' }];
   view.style = { groups: [], fill: [1, 1, 1], nodeSize: 1 };
-  const old = [0, 4, 9].map((d) => Math.max(2, Math.min(0.75 * Math.sqrt(d + 1), 7.5)));
+  const size = () => Array.from(view.nodeAttributes().size).map((v) => +v.toFixed(5));
+  const old = [0, 4, 9].map((d) => 1.8 * Math.max(2, Math.min(0.75 * Math.sqrt(d + 1), 7.5)));
   assert.deepStrictEqual(Array.from(view.nodeAttributes().size).map((v) => +v.toFixed(5)), old.map((v) => +v.toFixed(5)));
   view.style.nodeSize = 2;
   assert.deepStrictEqual(Array.from(view.nodeAttributes().size).map((v) => +v.toFixed(5)), old.map((v) => +(v * 2).toFixed(5)));
   view.data.deg = Uint32Array.from([99, 1000, 100000]);
-  assert.deepStrictEqual(Array.from(view.nodeAttributes().size), [15, 15, 15], 'high-degree hubs cannot grow without bound');
+  assert.deepStrictEqual(size(), [27, 27, 27], 'high-degree hubs cannot grow without bound');
+
+  // Radii are screen pixels, so a small vault gets larger ones; from 900 notes on they are the compact ones.
+  view.style.nodeSize = 1;
+  for (const [n, want] of [[100, 3.6], [400, 3], [900, 2], [5000, 2]]) {
+    view.data = { n, deg: new Uint32Array(n) };
+    view.files = Array.from({ length: n }, (_, i) => ({ path: `${i}.md` }));
+    assert.strictEqual(size()[0], want, `radius of an unlinked note among ${n}`);
+  }
 }
 {
   // readStyle takes the ratios from the effective graph options (the core graph plugin's live options)
@@ -594,7 +603,7 @@ function uploads(calls) {
   view.app = { workspace: { on: () => ({}) }, vault: { on: (name, cb) => { raw.push(cb); return {}; } } };
   view.plugin.graphPath = () => '.obsidian/graph.json';
   view.registerEvent = () => {};
-  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}) });
+  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}), createEl: el });
   Object.assign(view.contentEl, { empty() {}, addClass() {}, createEl: (tag) => el(tag), createDiv: () => el('div') });
   win.ResizeObserver = class { observe() {} disconnect() {} };
   view.build = async () => {};
@@ -628,7 +637,7 @@ function uploads(calls) {
   view.files = [{ path: 'a.md' }, { path: 'b.md' }];
   view.readStyle = async () => ({ groups: [], fill: [0.5, 0.25, 1], nodeSize: 3, lineSize: 1 });
   view.applyStyle().then(() => {
-    const want = 2 * 3;
+    const want = 2 * 1.8 * 3;
     const got = uploads(gl.calls);
     assert.deepStrictEqual(Array.from(got.get('sizeBuf')[0]).map((v) => +v.toFixed(5)), [want, want].map((v) => +v.toFixed(5)), 'size buffer');
     assert.deepStrictEqual(Array.from(got.get('colBuf')[0]), [0.5, 0.25, 1, 0.5, 0.25, 1], 'colour buffer');
@@ -678,7 +687,7 @@ function uploads(calls) {
   }).then(() => {
     assert.strictEqual(view.style.nodeSize, 2, 'the change that came while opening is applied after initGL');
     const sizes = uploads(gl.calls).get(view.buf.size);
-    assert.strictEqual(+sizes[sizes.length - 1][2].toFixed(5), 4, 'c.md (no links) at twice its radius');
+    assert.strictEqual(+sizes[sizes.length - 1][2].toFixed(5), 7.2, 'c.md (no links) at twice its radius');
   });
 }
 {
