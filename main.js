@@ -69,7 +69,7 @@ const STRINGS = {
     exportLowRes: 'High-resolution export unavailable — saved at screen resolution',
     exportCapped: (req, k) => `${req}x is too large for this graph view — saved at ${k}x`,
     exportFailed: 'PNG export failed — open the console (Cmd+Opt+I) to see why',
-    exportOpenGraph: 'Open the graph view or a note\'s local graph first',
+    exportOpenGraph: 'Open the graph view, a note\'s local graph or the 3D graph first',
     exportFit: 'Fit whole graph',
     exportAspect: 'Aspect',
     exportAspectOriginal: 'Original',
@@ -80,7 +80,7 @@ const STRINGS = {
     captionNoteCount: (n) => (n === 1 ? '1 note' : `${n} notes`),
     customize: '🎛️ Customize',
     customizeNote: 'Customize changes graph physics live. Save it only if you want a reusable custom preset.',
-    customize3dNote: 'In the 3D graph, physics applies to the Force layout. Orbital and Globe use size, colours and line width. Text fade is 2D only.',
+    customize3dNote: 'In the 3D graph, physics applies to the Force layout. Orbital and Globe use size, colours, line width and text fade.',
     active: 'active',
     myPresets: 'My presets',
     shareCode: '📋 Share code',
@@ -123,6 +123,18 @@ const STRINGS = {
     center3dNowFallback: ' · Selected note is absent from this graph; using automatic fallback',
     refresh3d: 'Refresh from 2D graph',
     refresh3dNote: 'Reload current 2D filters, notes and links. Resets the camera.',
+    names3d: 'Show note names',
+    find3d: 'Find note',
+    find3dSearch: 'Search a note in this 3D graph',
+    around3d: 'Show only its surroundings',
+    clear3d: 'Clear',
+    local3dCmd: 'Open 3D graph around the current note',
+    local3dNow: (name) => `Around: ${name}`,
+    local3dDepth: 'Link depth',
+    local3dDepthItem: (n) => (n === 1 ? '1 link away' : `${n} links away`),
+    local3dAll: 'Show all notes',
+    local3dMissing: 'That note is not in the graph any more, so all notes are shown',
+    save3d: 'Save image',
     look3dOriginal: 'Original',
     look3dDeepSpace: 'Deep Space',
     layout3dForce: 'Force graph',
@@ -176,7 +188,7 @@ const STRINGS = {
     exportLowRes: '고해상도 불가, 화면 해상도로 저장',
     exportCapped: (req, k) => `${req}x는 이 그래프 화면에 너무 커서 ${k}x로 저장`,
     exportFailed: 'PNG 내보내기 실패 — 콘솔(Cmd+Opt+I)에서 원인 확인',
-    exportOpenGraph: '그래프 뷰나 노트의 로컬 그래프를 먼저 열어주세요',
+    exportOpenGraph: '그래프 뷰, 노트의 로컬 그래프, 3D 그래프 중 하나를 먼저 열어주세요',
     exportFit: '전체 그래프 맞추기',
     exportAspect: '비율',
     exportAspectOriginal: '원래 비율',
@@ -187,7 +199,7 @@ const STRINGS = {
     captionNoteCount: (n) => `노트 ${n}개`,
     customize: '🎛️ 커스터마이즈',
     customizeNote: '커스터마이즈는 그래프 물리를 실시간으로 바꿉니다. 다시 쓸 설정만 프리셋으로 저장하세요.',
-    customize3dNote: '3D 그래프에서 물리 설정은 힘 기반 배치에만 적용됩니다. 궤도와 지구본에는 크기·색·선 굵기만 적용되고, 텍스트 표시 설정은 2D에만 적용됩니다.',
+    customize3dNote: '3D 그래프에서 물리 설정은 힘 기반 배치에만 적용됩니다. 궤도와 지구본에는 크기·색·선 굵기·텍스트 페이드만 적용됩니다.',
     active: '현재 적용됨',
     myPresets: '내 프리셋',
     shareCode: '📋 공유 코드',
@@ -230,6 +242,18 @@ const STRINGS = {
     center3dNowFallback: ' · 선택한 노트가 이 그래프에 없어 자동 대체됨',
     refresh3d: '2D 그래프에서 새로고침',
     refresh3dNote: '현재 2D 필터와 노트·링크를 다시 불러옵니다. 카메라가 초기화됩니다.',
+    names3d: '노트 이름 표시',
+    find3d: '노트 찾기',
+    find3dSearch: '이 3D 그래프에서 노트 검색',
+    around3d: '이 노트 주변만 보기',
+    clear3d: '선택 해제',
+    local3dCmd: '현재 노트 주변을 3D 그래프로 열기',
+    local3dNow: (name) => `주변만 보는 중: ${name}`,
+    local3dDepth: '링크 단계',
+    local3dDepthItem: (n) => `링크 ${n}단계`,
+    local3dAll: '전체 노트 보기',
+    local3dMissing: '그 노트가 그래프에 없어서 전체 노트를 보여 줘요',
+    save3d: '이미지 저장',
     look3dOriginal: '기본',
     look3dDeepSpace: '딥 스페이스',
     layout3dForce: '힘 기반 그래프',
@@ -870,6 +894,16 @@ function captionText(options, info) {
   return parts.join('   ·   ');
 }
 
+function drawCaption(ctx, canvas, caption, band, color, font) {
+  const size = Math.round(band * 0.34);
+  ctx.font = `400 ${size}px ${font}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(size * 0.06)}px`;
+  ctx.fillStyle = color;
+  ctx.fillText(caption, canvas.width / 2, canvas.height - band * 0.55);
+}
+
 function hexA(hex, alpha) {
   const [r, g, b] = rgbOf(hex);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
@@ -1270,8 +1304,14 @@ class StylerView extends ItemView {
         ? L.center3dSelected(file ? file.basename : L.center3dMissing) : L.center3dAuto });
       if (appearance.centerPath) status.title = appearance.centerPath;
     }
+    const namesRow = c.createEl('label', { cls: 'gs-row gs-check' });
+    const namesBox = namesRow.createEl('input', { cls: 'gs-3d-names' });
+    namesBox.type = 'checkbox';
+    namesBox.checked = plugin.names3d;
+    namesRow.createSpan({ text: L.names3d });
+    namesBox.onchange = () => plugin.setNames3d(namesBox.checked);
     const rotateRow = c.createEl('label', { cls: 'gs-row gs-check' });
-    const rotateBox = rotateRow.createEl('input');
+    const rotateBox = rotateRow.createEl('input', { cls: 'gs-3d-rotate' });
     rotateBox.type = 'checkbox';
     rotateBox.checked = plugin.rotate3d;
     rotateRow.createSpan({ text: L.rotate3d });
@@ -1353,6 +1393,9 @@ const FIT_MIN_3D = 30;
 // Obsidian 그래프 설정의 기본값(1.11.7 app.js의 표시 기본값). 3D는 이 값에 대한 배율로 따라가므로,
 // 기본값이면 지금까지와 똑같이 그린다. 슬라이더 범위는 0.1–5.
 const GRAPH_DISPLAY_DEFAULTS_3D = { nodeSizeMultiplier: 1, lineSizeMultiplier: 1 };
+const LANDMARKS_3D = 20; // 전체 보기에서도 이름을 보여 줄 노트 수
+const NAMES_3D = 40;     // 한 화면에 놓는 이름 수의 상한
+const ALL_NAMES_3D = 60; // 노트가 이보다 많지 않으면 확대하지 않아도 모든 이름을 후보로 삼는다
 const TEX_W_3D = 1024;  // 노드 텍스처 가로 칸 수(WebGL2가 보장하는 최대 크기 2048 안)
 
 // 그래프 설정 값 → 기본값에 대한 배율. 숫자가 아니면 1, 손으로 고친 값은 슬라이더 범위로 자른다.
@@ -1364,6 +1407,28 @@ function displayRatio3d(options, key) {
 
 // 링크 굵기. gl.LINES는 늘 1px이라, 1배 이하는 그 선을 옅게 그리고(0.1배 = 10% 불투명) 1배를 넘으면
 // 화면 공간 사각형으로 굵게 그린다(1배 = 장치 1px). 기본값 1은 지금까지의 1px 선 그대로다.
+// 지금 보는 방향에서 모든 노드가 화면에 꽉 차는 카메라 자리. tanX·tanY는 화면 반폭·반높이의 시야각 탄젠트,
+// band는 캡션 자리로 비울 화면 아래쪽 비율이다.
+function fitCamera3d(pos, theta, phi, tanX, tanY, band) {
+  const eye = [Math.cos(phi) * Math.sin(theta), Math.sin(phi), Math.cos(phi) * Math.cos(theta)];
+  const right = [Math.cos(theta), 0, -Math.sin(theta)];
+  const up = [-Math.sin(phi) * Math.sin(theta), Math.cos(phi), -Math.sin(phi) * Math.cos(theta)];
+  const dot = (a, i) => a[0] * pos[i] + a[1] * pos[i + 1] + a[2] * pos[i + 2];
+  const middle = (axis) => {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < pos.length; i += 3) { const v = dot(axis, i); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    return (lo + hi) / 2;
+  };
+  const mx = middle(right), my = middle(up);
+  const roomX = tanX * (1 - 2 * FIT_MARGIN), roomY = tanY * (1 - band) * (1 - 2 * FIT_MARGIN);
+  let dist = FIT_MIN_3D / Math.min(roomX, roomY);
+  for (let i = 0; i < pos.length; i += 3) {
+    dist = Math.max(dist, dot(eye, i) + Math.abs(dot(right, i) - mx) / roomX, dot(eye, i) + Math.abs(dot(up, i) - my) / roomY);
+  }
+  const lift = tanY * dist * band;
+  return { dist, target: [0, 1, 2].map((k) => right[k] * mx + up[k] * (my - lift)) };
+}
+
 function lineMode3d(lineSize) {
   return lineSize > 1 ? { thick: true, alpha: 1, width: lineSize } : { thick: false, alpha: lineSize, width: 1 };
 }
@@ -1498,6 +1563,75 @@ function validGraph3dOptions(settings) {
 function comparePath3d(a, b) {
   const left = String(a || ''), right = String(b || '');
   return left < right ? -1 : left > right ? 1 : 0;
+}
+
+// 한 노트에서 링크로 depth단계 안에 있는 노드 번호(원래 순서).
+function neighborhood3d(data, center, depth) {
+  const seen = new Set([center]);
+  let edge = [center];
+  for (let d = 0; d < depth; d++) {
+    const next = [];
+    for (const i of edge) {
+      for (let p = data.start[i]; p < data.start[i + 1]; p++) {
+        if (!seen.has(data.adj[p])) { seen.add(data.adj[p]); next.push(data.adj[p]); }
+      }
+    }
+    edge = next;
+  }
+  return [...seen].sort((a, b) => a - b);
+}
+
+function subgraph3d(paths, data, nodes) {
+  const index = new Map(nodes.map((old, i) => [old, i]));
+  const pairs = [];
+  for (let e = 0; e < data.links.length; e += 2) {
+    const a = index.get(data.links[e]), b = index.get(data.links[e + 1]);
+    if (a !== undefined && b !== undefined) pairs.push(a, b);
+  }
+  return graphDataFromPairs3d(nodes.map((i) => paths[i]), pairs);
+}
+
+// 연결이 가장 많은 노트들. 전체 보기에서도 이름이 보이는 이정표다. 링크 한두 개는 이정표로 치지 않는다.
+function landmarks3d(data, paths) {
+  return Array.from({ length: data.n }, (_, i) => i).filter((i) => data.deg[i] > 2)
+    .sort((a, b) => data.deg[b] - data.deg[a] || comparePath3d(paths[a], paths[b])).slice(0, LANDMARKS_3D);
+}
+
+// 이름의 진하기. size는 노드의 화면 반지름(CSS px), fade는 2D 그래프의 '텍스트 페이드' 값으로 2D처럼 1마다 두 배 더
+// 확대해야 보인다.
+function nameAlpha3d(size, fade) {
+  const t = Math.max(0, Math.min(1, (size / 2 ** fade - 2.4) / 1.2));
+  return t * t * (3 - 2 * t);
+}
+
+// 점수가 높은 이름부터 자리를 준다. 이미 놓인 이름과 겹치거나, 이정표가 아닌 이름이 이정표 노드(hubs)를 가리면 건너뛴다.
+function placeNames3d(candidates, limit, hubs) {
+  const covers = (c) => !c.hub && hubs.some((h) => {
+    const dx = h.x - Math.max(c.left, Math.min(h.x, c.right)), dy = h.y - Math.max(c.top, Math.min(h.y, c.bottom));
+    return dx * dx + dy * dy < h.radius * h.radius;
+  });
+  const placed = [];
+  const ranked = candidates.slice().sort((a, b) => b.score - a.score || a.i - b.i).slice(0, limit * 10);
+  for (const c of ranked) {
+    if (placed.length >= limit) break;
+    if (!placed.some((p) => c.left < p.right && c.right > p.left && c.top < p.bottom && c.bottom > p.top) && !covers(c)) placed.push(c);
+  }
+  return placed;
+}
+
+function FindNoteModal(view) {
+  return new class extends FuzzySuggestModal {
+    constructor() {
+      super(view.app);
+      this.setPlaceholder(L.find3dSearch);
+    }
+    getItems() { return view.files; }
+    getItemText(file) { return file.basename === file.path ? file.path : `${file.basename} — ${file.path}`; }
+    onChooseItem(file) {
+      const i = view.files.indexOf(file);
+      if (i >= 0) view.focusNode(i);
+    }
+  }();
 }
 
 function OrbitalCenterModal(plugin) {
@@ -2051,21 +2185,21 @@ precision highp float;
 in vec2 vUv;
 uniform vec3 uC1, uC2, uC3;
 uniform vec2 uRes;
-uniform float uDeepSpace;
+uniform float uDeepSpace, uCell, uDither;
 out vec4 o;
 void main() {
   vec2 d = (vUv - vec2(0.5, 0.58)) * uRes;
   float r = length(d) / length(vec2(0.5, 0.58) * uRes);
   vec3 c = r < 0.48 ? mix(uC1, uC2, r / 0.48) : mix(uC2, uC3, (r - 0.48) / 0.52);
   float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-  vec2 cell = floor(gl_FragCoord.xy / 72.0);
+  vec2 cell = floor(gl_FragCoord.xy / uCell);
   float seed = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
-  vec2 local = fract(gl_FragCoord.xy / 72.0) - vec2(fract(seed * 19.19), fract(seed * 71.73));
+  vec2 local = fract(gl_FragCoord.xy / uCell) - vec2(fract(seed * 19.19), fract(seed * 71.73));
   float star = (1.0 - smoothstep(0.012, 0.045, length(local))) * step(0.965, seed);
   vec3 space = mix(vec3(0.012, 0.018, 0.055), vec3(0.055, 0.035, 0.12), smoothstep(0.0, 1.0, r));
   c = mix(c, space, uDeepSpace);
   c += vec3(0.62, 0.72, 1.0) * star * uDeepSpace * 0.8;
-  o = vec4(c + (n - 0.5) / 255.0, 1.0);
+  o = vec4(c + (n - 0.5) / 255.0 * uDither, 1.0);
 }`],
   line: [`#version 300 es
 layout(location=0) in vec3 aPos;
@@ -2231,6 +2365,10 @@ class Graph3DView extends ItemView {
     this.plugin = plugin;
     this.cam = { theta: 0.6, phi: 0.25, dist: 400, target: [0, 0, 0], fov: 0.9 };
     this.hover = -1;
+    this.found = -1;
+    this.follow = false;
+    this.local = null;
+    this.names = new Map();
     this.raf = 0;
     this.resumeTimer = 0;
   }
@@ -2251,9 +2389,19 @@ class Graph3DView extends ItemView {
       this.showMessage(L.noWebgl3d);
       return;
     }
+    this.nameCanvas = el.createEl('canvas', { cls: 'gs3d-names' });
     this.label = el.createDiv({ cls: 'gs3d-label' });
     this.centerStatus = el.createDiv({ cls: 'gs3d-center-status', attr: { role: 'status' } });
     const toolbar = el.createDiv({ cls: 'gs3d-toolbar' });
+    this.bar = toolbar.createDiv({ cls: 'gs3d-bar' });
+    const findButton = toolbar.createEl('button', { cls: 'gs3d-find', text: L.find3d, attr: { type: 'button' } });
+    this.registerDomEvent(findButton, 'click', () => { if (this.data && this.data.n) new FindNoteModal(this).open(); });
+    const saveButton = toolbar.createEl('button', { cls: 'gs3d-save', text: L.save3d, attr: { type: 'button' } });
+    this.registerDomEvent(saveButton, 'click', async () => {
+      saveButton.disabled = true;
+      try { await this.plugin.exportPng(this.plugin.exportScale, this.leaf); }
+      finally { saveButton.disabled = false; }
+    });
     const refreshButton = toolbar.createEl('button', { cls: 'gs3d-refresh', text: L.refresh3d, attr: { type: 'button', title: L.refresh3dNote } });
     this.rotationButton = toolbar.createEl('button', { cls: 'gs3d-rotation', attr: { type: 'button' } });
     this.syncRotationControl();
@@ -2334,6 +2482,7 @@ class Graph3DView extends ItemView {
       workspace.onLayoutReady(() => { if (!this.disposed) this.build(); });
       return;
     }
+    const revision = this.buildRevision = (this.buildRevision || 0) + 1;
     const renderer = graphRenderer3d(workspace);
     let paths;
     if (renderer) {
@@ -2376,6 +2525,32 @@ class Graph3DView extends ItemView {
       });
       this.registerEvent(ref);
     }
+    if (this.local) {
+      let center = paths.indexOf(this.local.path);
+      if (center < 0) {
+        // 2D 필터가 숨긴 노트라도 주변을 볼 수 있게 vault 전체 링크에서 찾는다.
+        const files = vault.getMarkdownFiles();
+        center = files.findIndex((file) => file.path === this.local.path);
+        if (center >= 0) {
+          paths = files.map((file) => file.path);
+          this.files = files.map((file) => ({ path: file.path, basename: file.basename, type: 'file', file }));
+          this.data = graphData3d(paths, metadataCache.resolvedLinks);
+        }
+      }
+      if (center >= 0) {
+        const nodes = neighborhood3d(this.data, center, this.local.depth);
+        this.data = subgraph3d(paths, this.data, nodes);
+        this.files = nodes.map((i) => this.files[i]);
+        paths = nodes.map((i) => paths[i]);
+      } else {
+        this.local = null;
+        new Notice(L.local3dMissing);
+      }
+    }
+    this.found = -1;
+    this.follow = false;
+    this.names.clear();
+    this.syncBar();
     if (!this.data.n) {
       this.stopLayout();
       this.showMessage(L.empty3d);
@@ -2383,18 +2558,23 @@ class Graph3DView extends ItemView {
     }
     this.clearMessage();
     this.stopLayout();
-    this.style = await this.readStyle();
-    if (this.disposed) return;
+    const style = await this.readStyle();
+    // 기다리는 사이 다시 만들기가 시작됐으면 그쪽이 끝낸다. 두 그래프의 노트와 좌표가 섞이지 않게.
+    if (this.disposed || revision !== this.buildRevision) return;
+    this.style = style;
     const options = validGraph3dOptions(this.plugin.settings);
     this.graphLook = options.look;
     this.graphLayout = options.layout;
-    this.centerPath = options.centerPath;
+    this.centerPath = this.local ? this.local.path : options.centerPath;
     this.paths = paths;
+    this.landmarks = new Set(landmarks3d(this.data, paths));
+    if (this.local) this.landmarks.add(paths.indexOf(this.local.path));
     this.forcePos = initialPositions3d(paths);
     this.groupIndex = this.nodeAttributes().groupIndex;
-    this.pos = this.positionsForLayout(options.layout, options.centerPath);
+    this.pos = this.positionsForLayout(options.layout, this.centerPath);
     this.hi = new Float32Array(this.data.n);
     this.hover = -1;
+    this.label.toggleClass('is-shown', false);
     this.initGL();
     this.fit = this.measureFit();
     this.cam.target = [0, 0, 0];
@@ -2426,7 +2606,7 @@ class Graph3DView extends ItemView {
     const oldCenter = this.centerPath;
     this.graphLook = options.look;
     this.graphLayout = options.layout;
-    this.centerPath = options.centerPath;
+    this.centerPath = this.local ? this.local.path : options.centerPath;
     const layoutChanged = oldLayout !== this.graphLayout;
     const centerChanged = oldCenter !== this.centerPath && this.graphLayout === 'orbital';
     if (!this.data || !this.data.n) return;
@@ -2434,6 +2614,7 @@ class Graph3DView extends ItemView {
     if (oldLayout === 'force') this.forcePos = this.pos.slice();
     this.stopLayout();
     this.pos = this.positionsForLayout(this.graphLayout, this.centerPath);
+    this.clearFound();
     if (this.hover >= 0) this.setHover(-1);
     this.hi.fill(0);
     this.hover = -1;
@@ -2477,6 +2658,10 @@ class Graph3DView extends ItemView {
       el.remove();
       bg = [base, base, base];
     }
+    const textEl = document.body.createDiv();
+    textEl.style.color = 'var(--text-normal)';
+    const text = parseCssColor(palette ? palette.text : getComputedStyle(textEl).color).slice(0, 3);
+    textEl.remove();
     const core = this.app.internalPlugins && this.app.internalPlugins.plugins && this.app.internalPlugins.plugins.graph;
     const baseOptions = core && core.instance && core.instance.options && Array.isArray(core.instance.options.colorGroups)
       ? core.instance.options : await plugin.readGraphOptions();
@@ -2495,6 +2680,8 @@ class Graph3DView extends ItemView {
       nodeSize: displayRatio3d(options, 'nodeSizeMultiplier'),
       lineSize: displayRatio3d(options, 'lineSizeMultiplier'),
       forces: layoutParams3d(options),
+      fade: finiteRange(options.textFadeMultiplier, 0, -3, 3),
+      text,
       fill: applyCssFilter(probe('graph-view color-fill', 'color'), filter),
       tagFill: applyCssFilter(probe('graph-view color-fill-tag', 'color'), filter),
       unresolvedFill: applyCssFilter(probe('graph-view color-fill-unresolved', 'color'), filter),
@@ -2818,7 +3005,9 @@ class Graph3DView extends ItemView {
         // 터치 탭에는 앞선 pointermove가 없어 호버가 없다. 뗀 자리에서 바로 골라 연다.
         this.mouse = [e.offsetX, e.offsetY];
         this.pick();
-        if (this.hover >= 0) this.openNode(this.hover, e);
+        // 찾은 노트는 커서가 없어도 강조돼 있다. 빈 곳을 누르면 열지 않고 강조만 푼다.
+        if (this.hover >= 0 && this.hit !== false) this.openNode(this.hover, e);
+        else this.clearFound();
       }
       this.kick(true);
     };
@@ -2828,7 +3017,7 @@ class Graph3DView extends ItemView {
     this.registerDomEvent(c, 'pointerleave', () => {
       if (this.drag) return;
       this.mouse = null;
-      this.setHover(-1);
+      this.setHover(this.found);
       this.kick(true);
     });
     // 트랙패드 핀치는 Chromium에서 ctrlKey가 붙은 wheel로 온다. 두 손가락 스크롤(작은 deltaY)도 확대로 쓴다.
@@ -2882,6 +3071,7 @@ class Graph3DView extends ItemView {
   panBy(dx, dy) {
     const v = this.viewMatrix;
     if (!v) return;
+    this.follow = false;
     const k = this.shownDist * Math.tan(this.cam.fov / 2) * 2 / Math.max(1, this.canvas.clientHeight);
     // view 행렬의 첫째·둘째 행 = 카메라의 오른쪽·위 방향
     for (let i = 0; i < 3; i++) this.cam.target[i] += (-dx * v[i * 4] + dy * v[i * 4 + 1]) * k;
@@ -2961,8 +3151,11 @@ class Graph3DView extends ItemView {
   // 마우스 아래 노드를 CPU에서 투영해 고른다(5,000개에 0.1ms 안팎). 반경에 대한 거리 비율이 가장 작은 노드라,
   // 허브 바로 앞을 지나는 작은 노드보다 커서가 중심에 더 가까운 허브가 잡힌다.
   pick() {
+    // 다시 만드는 동안에는 데이터와 GPU 버퍼의 크기가 다르다.
+    if (this.glData !== this.data) return;
     if (!this.mouse || !this.mvp) {
-      this.setHover(-1);
+      this.hit = false;
+      this.setHover(this.found);
       return;
     }
     const M = this.mvp, P = this.pos, c = this.canvas;
@@ -2981,10 +3174,234 @@ class Graph3DView extends ItemView {
       const score = Math.hypot(sx - mx, sy - my) / r;
       if (score <= bestScore) { best = i; bestScore = score; }
     }
-    this.setHover(best);
-    if (best >= 0) {
-      const s = this.project(best);
-      this.label.style.transform = `translate(${s[0] / dpr + 12}px, ${s[1] / dpr - 26}px)`;
+    this.hit = best >= 0;
+    this.setHover(this.hit ? best : this.found);
+  }
+
+  placeLabel() {
+    if (this.hover < 0 || !this.mvp || this.glData !== this.data) return;
+    const dpr = this.canvas.width / Math.max(1, this.canvas.clientWidth);
+    const s = this.project(this.hover);
+    this.label.style.transform = `translate(${s[0] / dpr + 12}px, ${s[1] / dpr - 26}px)`;
+  }
+
+  // 찾은 노트로 카메라를 옮기고, 놓아줄 때까지 그 노트를 화면 가운데에 둔다.
+  focusNode(i) {
+    this.found = i;
+    this.follow = true;
+    this.userMoved = true;
+    this.cam.dist = Math.min(this.cam.dist, this.fitDistance() * 0.4);
+    this.setHover(i);
+    this.syncBar();
+    this.touch();
+    this.kick(true);
+  }
+
+  clearFound() {
+    if (this.found < 0) return;
+    this.found = -1;
+    this.follow = false;
+    this.syncBar();
+  }
+
+  // 주변을 보던 노트의 이름이나 폴더가 바뀌면 따라간다.
+  renamed(file, oldPath) {
+    if (!this.local || this.local.path !== oldPath) return;
+    this.local.path = file.path;
+    const center = this.files.find((item) => item.path === oldPath);
+    if (center) Object.assign(center, { path: file.path, basename: file.basename });
+    if (this.centerPath === oldPath) this.centerPath = file.path;
+    this.syncBar();
+  }
+
+  async showAround(path, depth) {
+    this.local = path ? { path, depth } : null;
+    await this.build();
+  }
+
+  // 도구 모음 왼쪽: 찾은 노트가 있으면 그 노트로 할 일을, 주변만 보는 중이면 단계와 돌아가기를 보여 준다.
+  syncBar() {
+    if (!this.bar) return;
+    const bar = this.bar;
+    bar.empty();
+    const file = this.found >= 0 ? this.files[this.found] : null;
+    if (file) {
+      bar.createSpan({ cls: 'gs3d-bar-name', text: file.basename });
+      if (file.type === 'file' && !(this.local && this.local.path === file.path)) {
+        bar.createEl('button', { cls: 'gs3d-around', text: L.around3d, attr: { type: 'button' } })
+          .onclick = () => this.showAround(file.path, this.local ? this.local.depth : 1);
+      }
+      bar.createEl('button', { cls: 'gs3d-clear', text: L.clear3d, attr: { type: 'button' } })
+        .onclick = () => { this.clearFound(); this.kick(true); };
+      return;
+    }
+    if (!this.local) return;
+    const center = this.files.find((item) => item.path === this.local.path);
+    bar.createSpan({ cls: 'gs3d-bar-name', text: L.local3dNow(center ? center.basename : this.local.path) });
+    const depth = bar.createEl('select', { cls: 'dropdown gs3d-depth', attr: { 'aria-label': L.local3dDepth } });
+    for (const n of [1, 2, 3]) depth.createEl('option', { value: String(n), text: L.local3dDepthItem(n) });
+    depth.value = String(this.local.depth);
+    depth.onchange = async () => {
+      await this.showAround(this.local.path, Number(depth.value));
+      const again = this.bar && this.bar.querySelector('.gs3d-depth');
+      if (again) again.focus();
+    };
+    bar.createEl('button', { cls: 'gs3d-all', text: L.local3dAll, attr: { type: 'button' } }).onclick = () => this.showAround('');
+  }
+
+  nameWidth(ctx, i) {
+    if (this.nameWidths !== this.files) { this.nameWidths = this.files; this.widthOf = new Map(); this.textOf = new Map(); }
+    if (!this.widthOf.has(i)) {
+      const chars = Array.from(this.files[i].basename || this.files[i].path);
+      const text = chars.length > 32 ? `${chars.slice(0, 31).join('')}…` : chars.join('');
+      ctx.font = `600 100px ${this.nameFont}`;
+      this.textOf.set(i, text);
+      this.widthOf.set(i, ctx.measureText(text).width / 100);
+    }
+    return this.widthOf.get(i);
+  }
+
+  // 노트 이름. 가까이 있거나 연결이 많은 노트부터 보이고, 확대하면 나머지도 나타난다. ctx는 화면 위에 겹친 캔버스이거나
+  // 저장할 이미지다. 이미지(still)에서는 서서히 나타나는 효과 없이 바로 그린다. 아직 바뀌는 중인 이름이 있으면 true.
+  drawNames(ctx, width, height, dpr, dt, still) {
+    if (!this.mvp || this.glData !== this.data) return false;
+    if (!this.nameFont) this.nameFont = this.plugin.exportFont();
+    const M = this.mvp, P = this.pos, st = this.style;
+    const nodeScale = this.nodeProjectionScale();
+    const fit = still ? Math.max(this.fitDistance(), this.shownDist) : this.fitDistance();
+    const globe = this.graphLayout === 'globe';
+    const hovering = this.hover >= 0;
+    const boxes = [], hubs = [];
+    const at = new Map();
+    const names = still ? new Map() : this.names;
+    for (let i = 0; i < this.data.n; i++) {
+      const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+      const w = M[3] * x + M[7] * y + M[11] * z + M[15];
+      if (w <= 0) continue;
+      const radius = this.size[i] * nodeScale / w;
+      const hub = this.landmarks.has(i);
+      // 외딴 노트는 앞쪽에 떠 있기 쉬워, 그대로 두면 중심 노트보다 먼저 이름이 나온다.
+      const seen = Math.max(radius / dpr / (st.nodeSize || 1) * (this.data.deg[i] < 2 ? 0.75 : 1), hub || this.data.n <= ALL_NAMES_3D || (hovering && this.hi[i]) ? 3.7 * fit / w : 0);
+      let alpha = nameAlpha3d(seen, st.fade || 0) * (hub ? 1 : 0.75);
+      // 강조 중에는 이어진 노트의 이름만 남긴다. 커서 옆 이름표가 있는 노트는 화면에서 다시 쓰지 않는다.
+      if (hovering) alpha = this.hi[i] && (still || i !== this.hover) ? Math.max(alpha, 0.85) : 0;
+      if (globe && x * (this.eye[0] - x) + y * (this.eye[1] - y) + z * (this.eye[2] - z) < 0) alpha = 0;
+      const was = names.get(i) || 0;
+      if (alpha < 0.2 && !was) continue;
+      const sx = ((M[0] * x + M[4] * y + M[8] * z + M[12]) / w * 0.5 + 0.5) * width;
+      const sy = (0.5 - (M[1] * x + M[5] * y + M[9] * z + M[13]) / w * 0.5) * height;
+      if (sx < 0 || sx > width || sy < 0 || sy > height) { names.delete(i); continue; }
+      const size = Math.round(Math.max(11, Math.min(hub ? 17 : 12, 9 + radius / dpr)) * 2) / 2 * dpr;
+      const half = this.nameWidth(ctx, i) * size / 2 + size * 0.35;
+      const top = sy + Math.max(radius, 2 * dpr) + size * 0.3;
+      if (hub) hubs.push({ x: sx, y: sy, radius });
+      const cx = half * 2 < width ? Math.max(half, Math.min(width - half, sx)) : sx;
+      const box = { i, hub, x: cx, top, bottom: top + size * 1.25, left: cx - half, right: cx + half, size, alpha,
+        score: seen * (hub ? 3 : 1) * (hovering && i === this.hover ? 100 : 1) * (was > 0.2 ? 1.3 : 1) };
+      at.set(i, box);
+      if (alpha >= 0.2 && box.bottom < height) boxes.push(box);
+    }
+    if (hovering && !still) {
+      const [x, y] = this.project(this.hover);
+      const label = (this.nameWidth(ctx, this.hover) * 14 + 28) * dpr;
+      boxes.push({ i: -1, hub: true, alpha: 0, score: Infinity, left: x, right: x + label, top: y - 28 * dpr, bottom: y });
+    }
+    const placed = new Map(placeNames3d(boxes, NAMES_3D, hubs).map((box) => [box.i, box.alpha]));
+    let moving = false;
+    const step = still ? 1 : 1 - Math.exp(-Math.max(dt, 1 / 120) * 9);
+    for (const i of new Set([...names.keys(), ...placed.keys()])) {
+      const goal = placed.get(i) || 0;
+      const was = names.get(i) || 0;
+      const now = Math.abs(goal - was) < 0.02 ? goal : was + (goal - was) * step;
+      if (now !== goal) moving = true;
+      if (now && at.has(i)) names.set(i, now);
+      else names.delete(i);
+    }
+    const deepSpace = this.graphLook === 'deep-space';
+    const css = (rgb) => `rgb(${rgb.map((v) => Math.round(v * 255)).join(',')})`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = deepSpace ? 'rgb(8,10,24)' : css(st.bg[1]);
+    ctx.fillStyle = deepSpace ? 'rgb(226,232,255)' : css(st.text);
+    for (const [i, alpha] of names) {
+      const box = at.get(i);
+      ctx.font = `${box.hub ? 600 : 500} ${box.size}px ${this.nameFont}`;
+      ctx.lineWidth = box.size * 0.28;
+      ctx.globalAlpha = alpha * 0.8;
+      ctx.strokeText(this.textOf.get(i), box.x, box.top);
+      ctx.globalAlpha = alpha;
+      ctx.fillText(this.textOf.get(i), box.x, box.top);
+    }
+    ctx.globalAlpha = 1;
+    return moving;
+  }
+
+  paintNames(dt) {
+    const c = this.nameCanvas;
+    if (!c) return false;
+    const { width, height } = this.canvas;
+    if (c.width !== width || c.height !== height) { c.width = width; c.height = height; }
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, width, height);
+    if (!this.plugin.names3d) { this.names.clear(); return false; }
+    return this.drawNames(ctx, width, height, width / Math.max(1, this.canvas.clientWidth), dt, false);
+  }
+
+  canExport() {
+    return !!(this.gl && !this.gl.isContextLost() && this.prog && this.data && this.data.n && this.glData === this.data);
+  }
+
+  // 지금 카메라로 이미지 한 장을 그린다. GL 버퍼는 같은 태스크 안에서만 읽히므로 도중에 기다리지 않는다.
+  // 비율을 바꾸면 양옆이 잘리지 않게 카메라를 뒤로 물리되, 그래프 전체가 들어오면 더 물리지 않는다.
+  capture(requestedScale, options, hasCaption) {
+    if (this.posDirty) this.draw();
+    const c = this.canvas, gl = this.gl;
+    const dpr = this.contentEl.win.devicePixelRatio || 1;
+    const layout = exportLayout(c.clientWidth || Math.round(c.width / dpr), c.clientHeight || Math.round(c.height / dpr),
+      Object.assign({}, options, { fit: true }), hasCaption);
+    const before = { width: c.width, height: c.height, shown: this.shownDist, target: this.cam.target };
+    const aspect = (c.clientWidth || c.width) / (c.clientHeight || c.height);
+    if (this.hover !== this.found) this.setHover(this.found);
+    // 비율을 고르거나 전체를 맞춘 이미지는 휴대폰에서 볼 그림이라, 넓은 화면에서 저장해도 노드와 이름이 작아지지 않게
+    // 너비 720짜리 화면으로 치고 그린다.
+    const zoom = options.fit || options.aspect !== 'original' ? Math.max(1, layout.canvasW / 720) : 1;
+    this.shot = { clientWidth: layout.canvasW / zoom, clientHeight: layout.canvasH / zoom, scale: zoom };
+    try {
+      if (options.fit) {
+        const tan = Math.tan(this.cam.fov / 2);
+        const whole = fitCamera3d(this.pos, this.cam.theta, this.cam.phi, tan * layout.canvasW / layout.canvasH, tan, layout.band / layout.canvasH);
+        this.cam.target = whole.target;
+        this.shownDist = whole.dist;
+      } else {
+        const wide = Math.max(1, aspect * layout.canvasH / layout.canvasW);
+        this.shownDist = Math.min(before.shown * wide, Math.max(before.shown, this.fitDistance()));
+      }
+      let k = exportScaleLimit(gl.getParameter(gl.MAX_TEXTURE_SIZE), layout.canvasW * dpr, layout.canvasH * dpr, requestedScale);
+      for (; ; k--) {
+        c.width = Math.round(layout.canvasW * dpr * k);
+        c.height = Math.round(layout.canvasH * dpr * k);
+        if (k <= 1 || (gl.drawingBufferWidth >= c.width && gl.drawingBufferHeight >= c.height)) break;
+      }
+      this.shot.scale = k * zoom;
+      this.draw();
+      if (gl.isContextLost()) throw new Error('WebGL context lost while drawing the image');
+      const canvas = document.createElement('canvas');
+      canvas.width = c.width;
+      canvas.height = c.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(c, 0, 0);
+      const band = layout.band * dpr * k;
+      if (this.plugin.names3d) this.drawNames(ctx, canvas.width, canvas.height, dpr * k * zoom, 0, true);
+      return { canvas, ctx, band, scale: k };
+    } finally {
+      this.shot = null;
+      this.shownDist = before.shown;
+      this.cam.target = before.target;
+      c.width = before.width;
+      c.height = before.height;
+      if (!gl.isContextLost()) this.draw();
+      this.kick(true);
     }
   }
 
@@ -3007,7 +3424,7 @@ class Graph3DView extends ItemView {
   }
 
   fitDistance() {
-    const c = this.canvas;
+    const c = this.shot || this.canvas;
     const aspect = c && c.clientHeight ? c.clientWidth / c.clientHeight : 1;
     const half = Math.min(this.cam.fov / 2, Math.atan(Math.tan(this.cam.fov / 2) * aspect));
     return this.fit.r / Math.sin(half) * 1.02;
@@ -3016,7 +3433,7 @@ class Graph3DView extends ItemView {
   nodeProjectionScale() {
     // At the fitted camera, radii are CSS pixels rather than layout-world units.
     // Depth and user zoom still change apparent size, but changing layouts does not.
-    const dpr = this.canvas.width / Math.max(1, this.canvas.clientWidth);
+    const dpr = this.canvas.width / Math.max(1, (this.shot || this.canvas).clientWidth);
     return this.fitDistance() * dpr * 0.72;
   }
 
@@ -3059,10 +3476,26 @@ class Graph3DView extends ItemView {
     // 휠 한 칸에 툭 튀지 않게 확대는 목표 거리로 미끄러지듯 따라간다.
     this.shownDist += (this.cam.dist - this.shownDist) * (1 - Math.exp(-dt * 14));
     const zooming = Math.abs(this.cam.dist - this.shownDist) > this.cam.dist * 1e-3;
+    let following = false;
+    if (this.follow && this.found >= 0) {
+      const still = this.contentEl.win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const ease = still ? 1 : 1 - Math.exp(-dt * 7);
+      let gapTo = 0;
+      const target = this.cam.target.slice();
+      for (let k = 0; k < 3; k++) {
+        const d = this.pos[this.found * 3 + k] - target[k];
+        target[k] += d * ease;
+        gapTo = Math.max(gapTo, Math.abs(d));
+      }
+      this.cam.target = target;
+      following = gapTo > this.fit.r * 1e-3;
+    }
     this.draw();
     // 드래그 중에는 화면이 커서 밑에서 돌아가므로 다시 고르지 않는다. 고르면 강조가 노드마다 바뀌며 깜박인다.
     if (!this.drag) this.pick();
-    if (speed > 0 || !this.layoutDone || zooming || interactive) this.kick();
+    this.placeLabel();
+    const fading = this.paintNames(dt);
+    if (speed > 0 || !this.layoutDone || zooming || interactive || following || fading) this.kick();
     else {
       this.lastDraw = 0;
       this.nextDraw = 0;
@@ -3091,6 +3524,7 @@ class Graph3DView extends ItemView {
       cam.target[1] + dist * Math.sin(cam.phi),
       cam.target[2] + dist * Math.cos(cam.phi) * Math.cos(cam.theta),
     ];
+    this.eye = eye;
     const near = Math.max(0.5, dist - this.fit.max * 1.5) * 0.05;
     this.viewMatrix = lookAt3d(eye, cam.target);
     this.mvp = mat4Mul3d(perspective3d(cam.fov, c.width / c.height, near, dist + this.fit.max * 3), this.viewMatrix);
@@ -3115,13 +3549,17 @@ class Graph3DView extends ItemView {
     gl.uniform3fv(P.u.uC3, background[2]);
     gl.uniform2f(P.u.uRes, c.width, c.height);
     gl.uniform1f(P.u.uDeepSpace, deepSpace);
+    gl.uniform1f(P.u.uCell, 72 * (this.shot ? this.shot.scale : 1));
+    gl.uniform1f(P.u.uDither, this.shot ? 0 : 1); // 잡티가 있으면 PNG가 몇 배로 커진다
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // 선: 어두운 배경에서는 빛처럼 더하고, 밝은 배경에서는 옅게 덮는다.
     gl.enable(gl.BLEND);
     gl.blendEquation(gl.FUNC_ADD);
     gl.blendFunc(gl.ONE, light ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
-    const lines = lineMode3d(st.lineSize);
+    let lines = lineMode3d(st.lineSize);
+    // GL의 가는 선은 늘 1픽셀이라, 배율을 올린 이미지에서는 굵은 선 경로로 같은 굵기를 만든다.
+    if (this.shot && this.shot.scale > 1) lines = { thick: true, alpha: lines.alpha, width: lines.width * this.shot.scale };
     const baseAlpha = (light ? 0.35 : 0.22) * lines.alpha;
     P = globe ? (lines.thick ? this.prog.globeThick : this.prog.line) : lines.thick ? this.prog.thick : this.prog.line;
     const lineUniforms = (program, alpha) => {
@@ -3198,7 +3636,7 @@ class Graph3DView extends ItemView {
     }
 
     gl.bindVertexArray(this.vaoNode);
-    const dpr = c.width / Math.max(1, c.clientWidth);
+    const dpr = c.width / Math.max(1, (this.shot || c).clientWidth);
     for (const name of ['halo', 'core']) {
       P = this.prog[name];
       gl.useProgram(P.p);
@@ -3282,6 +3720,7 @@ module.exports = class GraphStyler extends Plugin {
     // 정하지 않았으면 켜 둔다. 운영체제에서 '동작 줄이기'를 켠 사람에게는 꺼 둔다.
     this.rotate3d = typeof this.settings.rotate3d === 'boolean' ? this.settings.rotate3d
       : !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.names3d = this.settings.names3d !== false;
     this.rotate3dSpeed = finiteRange(this.settings.rotate3dSpeed, ROTATE_3D, ROTATE_3D_MIN, ROTATE_3D_MAX);
     const graph3d = validGraph3dOptions(this.settings);
     this.settings.graph3dLook = graph3d.look;
@@ -3310,6 +3749,16 @@ module.exports = class GraphStyler extends Plugin {
       id: 'open-3d-graph',
       name: L.open3dCmd,
       callback: () => this.open3d(),
+    });
+    this.addCommand({
+      id: 'open-local-3d-graph',
+      name: L.local3dCmd,
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file || file.extension !== 'md') return false;
+        if (!checking) this.openLocal3d(file.path);
+        return true;
+      },
     });
     this.registerView(VIEW_TYPE, (leaf) => new StylerView(leaf, this));
     this.addRibbonIcon('palette', 'Graph Styler', () => this.activateView());
@@ -3340,6 +3789,7 @@ module.exports = class GraphStyler extends Plugin {
     }));
     this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
       invalidate();
+      for (const view of this.views3d()) view.renamed(file, oldPath);
       if (oldPath && oldPath === this.settings.orbitalCenterPath) this.setGraph3dOptions({ centerPath: file.path });
     }));
   }
@@ -3395,7 +3845,7 @@ module.exports = class GraphStyler extends Plugin {
           leaf = workspace.getLeaf('tab');
           await leaf.setViewState({ type: VIEW_TYPE_3D, active: true });
         }
-        workspace.revealLeaf(leaf);
+        await workspace.revealLeaf(leaf);
       })();
     }
     try {
@@ -3403,6 +3853,19 @@ module.exports = class GraphStyler extends Plugin {
     } finally {
       this.opening3d = null;
     }
+  }
+
+  async openLocal3d(path) {
+    await this.open3d();
+    const view = this.views3d()[0];
+    if (view) await view.showAround(path, view.local ? view.local.depth : 1);
+  }
+
+  async setNames3d(on) {
+    this.names3d = !!on;
+    this.settings.names3d = this.names3d;
+    for (const view of this.views3d()) view.kick(true);
+    await this.saveData(this.settings);
   }
 
   async setRotate3d(on) {
@@ -3455,7 +3918,8 @@ module.exports = class GraphStyler extends Plugin {
   exportTarget() {
     const workspace = this.app.workspace;
     const leaves = workspace.getLeavesOfType('graph').concat(workspace.getLeavesOfType('localgraph'))
-      .filter((leaf) => leaf && leaf.view && leaf.view.renderer);
+      .filter((leaf) => leaf && leaf.view && leaf.view.renderer)
+      .concat(this.views3d().filter((view) => view.canExport()).map((view) => view.leaf));
     const visible = (leaf) => {
       const el = leaf.view.contentEl;
       return !el || typeof el.clientWidth !== 'number' || el.clientWidth > 0;
@@ -3468,8 +3932,9 @@ module.exports = class GraphStyler extends Plugin {
   }
 
   // 그래프를 PNG로 그려 { blob, width, height, leaf }를 돌려준다. 그래프가 없으면 null.
-  async renderPng(requestedScale) {
-    const leaf = this.exportTarget();
+  async renderPng(requestedScale, target) {
+    const leaf = target || this.exportTarget();
+    if (leaf && leaf.view instanceof Graph3DView) return this.renderPng3d(leaf, requestedScale);
     const renderer = leaf && leaf.view.renderer;
     if (!renderer) {
       new Notice(L.exportOpenGraph);
@@ -3527,14 +3992,7 @@ module.exports = class GraphStyler extends Plugin {
           palette ? palette.bg2 : base);
       }
       if (caption) {
-        const band = L2.band * kk;
-        const size = Math.round(band * 0.34);
-        ctx.font = `400 ${size}px ${font}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(size * 0.06)}px`;
-        ctx.fillStyle = hexA(textColor, 0.7);
-        ctx.fillText(caption, canvas.width / 2, canvas.height - band * 0.55);
+        drawCaption(ctx, canvas, caption, L2.band * kk, hexA(textColor, 0.7), font);
       }
     };
     if (highRes) {
@@ -3560,18 +4018,19 @@ module.exports = class GraphStyler extends Plugin {
     return { blob, width: canvas.width, height: canvas.height, leaf };
   }
 
-  async exportPng(requestedScale) {
+  async exportPng(requestedScale, target) {
     try {
-      const png = await this.renderPng(requestedScale);
+      const png = await this.renderPng(requestedScale, target);
       if (!png) return;
       const presetId = this.currentPreset ? this.currentPreset.id : await this.enabledSnippetId();
       const localFile = png.leaf.view.getViewType && png.leaf.view.getViewType() === 'localgraph' ? png.leaf.view.file : null;
+      const note = png.view3d ? `3D ${png.view3d.local ? png.view3d.local.path.split('/').pop().replace(/\.md$/, '') : ''}` : localFile && localFile.basename;
       const folder = this.exportFolder;
       await this.ensureFolder(folder);
       const prefix = folder ? `${folder}/` : '';
       const taken = this.app.vault.getFiles().map((file) => file.path)
         .filter((path) => path.startsWith(prefix)).map((path) => path.slice(prefix.length));
-      const name = exportFileName(presetId === LIVE_ID ? null : presetId, new Date(), taken, localFile && localFile.basename);
+      const name = exportFileName(presetId === LIVE_ID ? null : presetId, new Date(), taken, note);
       const file = await this.app.vault.createBinary(prefix + name, await png.blob.arrayBuffer());
       this.settings.lastExport = file.path;
       await this.saveData(this.settings);
@@ -3585,6 +4044,30 @@ module.exports = class GraphStyler extends Plugin {
   }
 
   // 클립보드로 바로 보낸다 — 인스타그램 웹 작성 창, 채팅, 문서에 그대로 붙여넣을 수 있다. 파일은 만들지 않는다.
+  async renderPng3d(leaf, requestedScale) {
+    const view = leaf.view;
+    const palette = await this.activePalette();
+    if (!view.canExport()) {
+      new Notice(L.exportOpenGraph);
+      return null;
+    }
+    const options = this.exportOptions || sanitizeExportOptions(null);
+    const caption = captionText(options, {
+      preset: palette ? this.presetLabel(palette.id) : '',
+      notes: view.files.filter((file) => file.path.endsWith('.md') && file.type !== 'unresolved').length,
+      date: new Date(),
+    });
+    const { canvas, ctx, band, scale } = view.capture(requestedScale, options, !!caption);
+    if (caption) {
+      const rgb = view.graphLook === 'deep-space' ? [0.89, 0.91, 1] : view.style.text;
+      drawCaption(ctx, canvas, caption, band, `rgba(${rgb.map((v) => Math.round(v * 255)).join(',')},0.7)`, this.exportFont());
+    }
+    if (scale < requestedScale) new Notice(L.exportCapped(requestedScale, scale));
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('canvas.toBlob returned no image');
+    return { blob, width: canvas.width, height: canvas.height, leaf, view3d: view };
+  }
+
   async copyPng(requestedScale) {
     try {
       const png = await this.renderPng(requestedScale);
@@ -4415,6 +4898,12 @@ module.exports.graphData3d = graphData3d;
 module.exports.graphDataFromRenderer3d = graphDataFromRenderer3d;
 module.exports.graphRenderer3d = graphRenderer3d;
 module.exports.validGraph3dOptions = validGraph3dOptions;
+module.exports.neighborhood3d = neighborhood3d;
+module.exports.subgraph3d = subgraph3d;
+module.exports.landmarks3d = landmarks3d;
+module.exports.nameAlpha3d = nameAlpha3d;
+module.exports.placeNames3d = placeNames3d;
+module.exports.fitCamera3d = fitCamera3d;
 module.exports.orbitalCenterIndex3d = orbitalCenterIndex3d;
 module.exports.orbitalCenterStatus3d = orbitalCenterStatus3d;
 module.exports.OrbitalCenterModal = OrbitalCenterModal;

@@ -464,6 +464,37 @@
   cursor: grab;
 }
 
+.gs3d-view .gs3d-names {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.gs3d-view .gs3d-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  min-width: 0;
+}
+.gs3d-view .gs3d-bar:empty { display: none; }
+.gs3d-view .gs3d-bar-name {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 6px 12px;
+  color: var(--text-normal);
+  background: var(--background-primary);
+  border-radius: var(--radius-s, 4px);
+  font-size: var(--font-ui-small, 13px);
+}
+.gs3d-view .gs3d-bar select {
+  height: 32px;
+  pointer-events: auto;
+}
 .gs3d-view .gs3d-canvas:active {
   cursor: grabbing;
 }

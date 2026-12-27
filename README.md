@@ -1,11 +1,14 @@
 # Graph Styler
 
-Graph Styler restyles the Obsidian graph view in one click. Its built-in colour and glow presets leave your graph physics alone. It can also show your vault as a 3D graph and export the graph as a PNG ready to post.
+Graph Styler restyles the Obsidian graph view in one click, shows your vault as an interactive 3D graph, and exports either one as a PNG ready to post. Its built-in colour and glow presets leave your graph physics alone.
 
 <table>
   <tr>
     <td width="66%"><img src="docs/hero-panel.jpg" alt="Obsidian graph view with the Vaporwave preset applied, next to the Graph Styler panel" /></td>
     <td width="34%"><img src="docs/export-post-ready.png" alt="The same vault exported as a 4:5 PNG with Fit whole graph and a caption" /></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/3d-graph.jpg" alt="The same colours in the 3D graph, with the names of the most-linked notes" /></td>
   </tr>
 </table>
 
@@ -106,7 +109,7 @@ Fit whole graph, Aspect and Caption are off by default, and your last choices ar
 
 ### Export a note's local graph
 
-With a note open, run **Graph view: Open local graph**, select the local graph, and run the export. Graph Styler exports the graph you are in; from the panel button, it uses the graph you selected last. The file name includes the note, for example `graph-vapor-Actuator-20261009-1527.png`.
+With a note open, run **Graph view: Open local graph**, select the local graph, and run the export. Graph Styler exports the graph you are in; from the panel button, it uses the graph you selected last. The file name includes the note, for example `graph-vapor-Actuator-20261009-1527.png`. The 3D graph counts as one of these graphs, see [Save the 3D graph as an image](#save-the-3d-graph-as-an-image).
 
 ![A note next to its local graph in Vaporwave, with the notice of the saved PNG](docs/local-graph.jpg)
 
@@ -124,22 +127,36 @@ Tab walks through the presets, then the group headers (**Customize**, **Share co
 
 Click **Open 3D graph** in the panel's **🧊 3D graph** group, or run **Graph Styler: Open 3D graph** from the command palette. A new tab shows your real notes and links in 3D, using the active graph background and colours (or Obsidian's theme when no preset is active). The default look keeps nodes compact and glow-free; **Deep Space** is an optional star-field treatment.
 
-![A 1,600-note vault in Neon in the 3D graph tab](docs/3d-graph.jpg)
+![An 800-note vault in Neon in the 3D graph tab, with the most-linked notes named](docs/3d-graph.jpg)
 
 - Drag to turn it, scroll or pinch to zoom, Shift-drag or right-drag to move it. When you let go, it starts turning slowly again after a few seconds (unless Auto-rotate is off).
 - Use **Start rotation / Pause rotation** at the top right of the 3D view without opening the panel. It shares the Auto-rotate setting and preserves your camera angle. If your system is set to reduce motion, the graph starts still until you turn rotation on. Distance fading and subtle spherical node shading help distinguish depth while paused; the layout algorithm is unchanged.
 - At the fitted camera, node radii use a consistent screen-space scale across Force, Orbital and Globe. In vaults with fewer than 900 notes the nodes are drawn larger, up to 1.8 times, so their colours stay visible. Hub growth is capped, following Obsidian's bounded square-root sizing. Depth and zoom still affect apparent size; this does not promise identical pixels to an independently zoomed 2D graph.
-- Hover a note to light up its links and see its name; click to open it in a note tab (Cmd/Ctrl-click for a new tab).
+- The most-linked notes show their names from the start, and more names appear as you zoom in, like in the 2D graph. The graph view's **Text fade threshold** moves that point. Turn names off with **Show note names** in the panel. At most 40 names are drawn at once, and names that would overlap are left out.
+- Hover a note to light up its links and see its name and its neighbours' names; click to open it in a note tab (Cmd/Ctrl-click for a new tab).
+- **Find note** searches the notes in the 3D graph and flies to the one you choose. It stays in the middle until you move the view sideways, and lit until you click empty space or select **Clear**.
 - The layout is computed in the background, so Obsidian stays responsive while it settles: about 2 s for 1,600 notes and 7 s for 5,000 on an M1 Pro.
 - Node size and link thickness follow the graph view's own **Node size** and **Link thickness** settings (graph settings → **Display**); the 3D node radius is scaled to 72% to account for perspective, then the graph setting is applied (at 2, nodes are twice their 3D default size). An open 3D tab picks up a change within half a second of letting go of the slider, without moving the camera. Above 1, links are drawn that many times as wide as the default line (up to the slider's 5); below 1 they get fainter instead of thinner, because the default line is already one pixel wide.
 - The layout follows the graph view's **Forces** settings (Center force, Repel force, Link force, Link distance) in the same direction as the 2D graph: more repel force spreads the notes out, more center force pulls them together, more link force pulls linked notes closer and a longer link distance moves them apart. When you change one, an open 3D tab settles again from where the notes are (about 2 s for 1,600 notes, 6 s for 5,000). A camera you have moved (drag, scroll or pinch) stays where it is; one you have not moved, even if you clicked notes in it, keeps the whole graph in view, as when the tab opens. The 3D layout has its own scale, so a setting changes it by a similar amount rather than to the same distances.
 - Where 3D differs from 2D: the 2D graph also has a collision force that keeps notes apart, and the 3D layout does not. Below a Repel force of about 7.5 the 2D graph is held by that force; the 3D layout instead stops shrinking at the size it has at about 7.5, so links stay at about 0.7 of their default length, while in 2D they stay at 0.65–1.0 depending on the vault (dense or tree-like vaults barely shrink in 2D). Link force changes 3D more than 2D, and at the strongest Center force tree-like vaults pull together more in 3D.
-- When a global graph is open, the 3D tab takes a snapshot of its visible nodes and links, so its **Filters** (search, Tags, Attachments, Existing files only, Orphans) and Graph Styler's `path:` / `tag:` colour groups carry over. After changing filters in 2D, select **Refresh from 2D graph** in the 3D tab; live filter updates are not yet followed. Without an open global graph, 3D falls back to all Markdown notes and their links. The local graph is not used. **Arrows** and **Text fade threshold** are also not followed (names show only on hover).
+- When a global graph is open, the 3D tab takes a snapshot of its visible nodes and links, so its **Filters** (search, Tags, Attachments, Existing files only, Orphans) and Graph Styler's `path:` / `tag:` colour groups carry over. After changing filters in 2D, select **Refresh from 2D graph** in the 3D tab; live filter updates are not yet followed. Without an open global graph, 3D falls back to all Markdown notes and their links. Obsidian's own local graph is not used. **Arrows** are also not followed.
 - None of the 3D code runs until you open a 3D tab. Closing the tab stops it.
 
-The panel's **🧊 3D graph** group also has **Look**, **Layout**, **Auto-rotate** and **Rotation speed**, and an **Orbital center** search while the Orbital layout is selected. The defaults are the Obsidian-native look and force layout. **Deep Space** adds a dark star field and restrained node glow without changing graph colours; **Orbital** arranges notes on 3D shells by shortest link distance from its selected center (automatic means the most-connected visible note); **Globe** places groups in stable regions on a sphere and draws links as curved arcs. Layout and look choices are saved per vault and update every open 3D tab; each tab keeps its own graph snapshot. A selected center outside a filtered snapshot temporarily falls back to that snapshot's automatic center.
+The panel's **🧊 3D graph** group also has **Look**, **Layout**, **Show note names**, **Auto-rotate** and **Rotation speed**, and an **Orbital center** search while the Orbital layout is selected. The defaults are the Obsidian-native look and force layout. **Deep Space** adds a dark star field and restrained node glow without changing graph colours; **Orbital** arranges notes on 3D shells by shortest link distance from its selected center (automatic means the most-connected visible note); **Globe** places groups in stable regions on a sphere and draws links as curved arcs. Layout and look choices are saved per vault and update every open 3D tab; each tab keeps its own graph snapshot. A selected center outside a filtered snapshot temporarily falls back to that snapshot's automatic center.
 
-<img src="docs/3d-panel.png" width="288" alt="The 3D graph group in the panel: Open 3D graph, Look, Layout, Auto-rotate and Rotation speed" />
+<img src="docs/3d-panel.png" width="288" alt="The 3D graph group in the panel: Open 3D graph, Look, Layout, Show note names, Auto-rotate and Rotation speed" />
+
+#### Look at one note's surroundings
+
+Run **Graph Styler: Open 3D graph around the current note** from the command palette, or find a note in the 3D graph and select **Show only its surroundings**. The tab then holds only the notes up to 1, 2 or 3 links away; choose how many at the top left. **Show all notes** goes back. A note that the 2D filters hide is looked up in the whole vault instead. The choice is not kept when you close the tab.
+
+![The 3D graph around one note, two links deep](docs/3d-around.jpg)
+
+#### Save the 3D graph as an image
+
+Select **Save image** at the top right of the 3D view. It uses the settings of the **🖼️ Export image** group (scale, aspect, fit, caption, folder) and draws the graph from the angle you are looking at, with the names that are on. The panel's export button and **Copy image** also take the 3D graph if it is the graph you used last. File names contain `3D`, for example `graph-neon-3D-20261227-2254.png`.
+
+<img src="docs/3d-export.jpg" width="400" alt="The 3D graph saved as a 4:5 image with Fit whole graph and a caption" />
 
 ## How colours map to your vault
 
@@ -202,7 +219,7 @@ Open the developer console (Cmd+Opt+I on macOS, Ctrl+Shift+I on Windows and Linu
 
 - High-resolution export uses internal parts of Obsidian's graph renderer. If an Obsidian update changes them, the export falls back to screen resolution and says "High-resolution export unavailable — saved at screen resolution".
 - Obsidian pauses for about a second while exporting (0.3–1.2 s measured on a 391-note vault).
-- In a fitted export, at most 8 notes are labelled, and only notes with at least 40 % of the links of the most-linked note.
+- In a fitted export of the 2D graph, at most 8 notes are labelled, and only notes with at least 40 % of the links of the most-linked note.
 - The glow in an export is drawn by the canvas, not by the screen's compositor, so the strongest presets (such as Cyberpunk) come out in slightly different colours than on screen.
 - A local graph that Obsidian restores at startup with empty colour groups gets the preset's colours, even if you emptied them in an earlier session.
 - Filters and display from a preset apply to the global graph only.
@@ -213,9 +230,9 @@ Open the developer console (Cmd+Opt+I on macOS, Ctrl+Shift+I on Windows and Linu
 ## For AI assistants
 
 - Plugin id: `graph-styler`. Desktop only, `minAppVersion` 1.4.0.
-- Commands: `graph-styler:open-graph-styler`, `graph-styler:export-graph-png`, `graph-styler:open-3d-graph`, and `graph-styler:apply-<id>` for the preset ids `neon`, `galaxy`, `aurora`, `sunset`, `vapor`, `ocean`, `forest`, `candy`, `gold`, `cyber`, `nord`, `dracula`, `catppuccin`, `mono`.
+- Commands: `graph-styler:open-graph-styler`, `graph-styler:export-graph-png`, `graph-styler:open-3d-graph`, `graph-styler:open-local-3d-graph` (needs an active note), and `graph-styler:apply-<id>` for the preset ids `neon`, `galaxy`, `aurora`, `sunset`, `vapor`, `ocean`, `forest`, `candy`, `gold`, `cyber`, `nord`, `dracula`, `catppuccin`, `mono`.
 - Files written: `.obsidian/graph.json`, `.obsidian/graph.json.styler-bak` (first-change backup, never overwritten), `.obsidian/snippets/graph-styler-<id>.css`, `.obsidian/appearance.json` (enabled snippets), `.obsidian/plugins/graph-styler/data.json`, and exported `graph-<preset>[-<note>]-<YYYYMMDD-HHmm>[-<n>].png` in the export folder (`exportFolder`, default `Graph Styler exports`; empty = vault root). Notes are never written.
-- Settings (`data.json`): `custom` (saved presets), `exportFolder`, `openAfterExport`, `lastExport` (path of the last saved image), `exportScale` (1–4), `exportOptions` (`fit`, `aspect`: `original` \| `1:1` \| `4:5`, `caption`: `date`, `notes`, `preset`), `graph3dLook` (`original` or `deep-space`, default `original`), `graph3dLayout` (`force`, `orbital` or `globe`, default `force`), `orbitalCenterPath` (optional vault path), `rotate3d` (auto-rotate, default on, or off if the system asks for reduced motion), `rotate3dSpeed` (rad/s, 0.02–0.6, default 0.12), `resumeSnippet` (internal).
+- Settings (`data.json`): `custom` (saved presets), `exportFolder`, `openAfterExport`, `lastExport` (path of the last saved image), `exportScale` (1–4), `exportOptions` (`fit`, `aspect`: `original` \| `1:1` \| `4:5`, `caption`: `date`, `notes`, `preset`), `graph3dLook` (`original` or `deep-space`, default `original`), `graph3dLayout` (`force`, `orbital` or `globe`, default `force`), `orbitalCenterPath` (optional vault path), `names3d` (note names in 3D, default on), `rotate3d` (auto-rotate, default on, or off if the system asks for reduced motion), `rotate3dSpeed` (rad/s, 0.02–0.6, default 0.12), `resumeSnippet` (internal).
 - Share codes: `gs1.` + base64url(JSON `{v:1, label, colors[4], bg, glow, forces}`), where `forces` holds `node`, `repel`, `dist`, `center`, `linkS`, `line`, `fade`. An optional `base` names the built-in preset whose exact look is kept; versions up to 0.4.2 ignore it and approximate the look from the four colours. `gs2.` is the same with `v:2` and a `view` object holding `search`, `showTags`, `showAttachments`, `hideUnresolved`, `showOrphans`, `showArrow`. Codes never contain an id; values are clamped on import.
 - Network: none.
 
