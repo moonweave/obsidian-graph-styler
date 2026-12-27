@@ -725,6 +725,11 @@ function renderGraphAt(r, k, draw, frame) {
     if (fitted) r.setPan(fitted.panX * k, fitted.panY * k);
     else r.setPan(save.panX * k, save.panY * k);
     for (const [text, resolution] of texts) text.resolution = resolution * k;
+    // Obsidian은 보이는 선만 프레임마다 조금씩 새 색으로 바꾼다. 여기서는 한 프레임만 그리므로, 화면 밖에
+    // 있던 선은 프리셋을 바꾸기 전 색으로 찍혔다.
+    for (const { line } of r.links || []) {
+      if (line && !line.visible) line.tint = r.colors.line.rgb;
+    }
     r.idleFrames = 0;
     r.renderCallback();
     draw(R.view);

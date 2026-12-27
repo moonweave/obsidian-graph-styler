@@ -2338,4 +2338,11 @@ const mine = () => ({
   assert.strictEqual(groupOf(templates, '_templates/research'), 'path:"_templates/"');
   // Packages' own documents are not the user's notes and get no colour of their own.
   assert.deepStrictEqual(queriesFor({ Notes: 5, Daily: 3, 'app/node_modules/a': 90, 'node_modules/b': 80 }), ['path:"Notes/"', 'path:"Daily/"']);
+
+  // Exporting the whole graph gives lines that were off screen the current colour; visible lines keep fading.
+  const stale = new FakeGraphRenderer(16384);
+  stale.colors = { line: { rgb: 0x5b2f7a } };
+  stale.links = [{ line: { visible: false, tint: 0x225a52 } }, { line: { visible: true, tint: 0x3c4466 } }, {}];
+  await exportWith(stale);
+  assert.deepStrictEqual(stale.links.map((link) => link.line && link.line.tint), [0x5b2f7a, 0x3c4466, undefined]);
 })().catch((error) => { console.error(error); process.exitCode = 1; });
