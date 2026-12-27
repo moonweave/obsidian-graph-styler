@@ -3968,15 +3968,48 @@ module.exports = class GraphStyler extends Plugin {
     } catch (_) { /* appearance.json may be unavailable during startup */ }
   }
 
-  // 노트가 많은 폴더 순
-  detectColorFolders() {
-    const counts = new Map();
+  // 색을 줄 폴더 max개. 하위 폴더의 노트도 위 폴더 몫으로 센다. 칠해지는 노트 수의 제곱근 합이 가장 크게 느는
+  // 폴더를 하나씩 고른다 — 넓게 덮을수록, 한 폴더에 몰리지 않을수록 커진다. 노트가 바로 든 폴더만 세던 때는
+  // 작은 폴더가 많은 vault에서 노트의 62%까지 색이 없었다.
+  detectColorFolders(max) {
+    const totals = new Map();
     for (const file of this.app.vault.getMarkdownFiles()) {
       const parent = file.parent && file.parent.path;
       if (!parent || parent === '/') continue;
-      counts.set(parent, (counts.get(parent) || 0) + 1);
+      for (let end = parent.length; end > 0; end = parent.lastIndexOf('/', end - 1)) {
+        const folder = parent.slice(0, end);
+        totals.set(folder, (totals.get(folder) || 0) + 1);
+      }
     }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map((entry) => entry[0]);
+    const inside = (folder, parent) => folder.startsWith(`${parent}/`);
+    const painted = new Map(); // 고른 폴더 → 그 색으로 칠해지는 노트 수
+    while (painted.size < max) {
+      let best = null;
+      for (const [folder, total] of totals) {
+        if (painted.has(folder)) continue;
+        let own = total;
+        let parent = null;
+        for (const [chosen, count] of painted) {
+          if (inside(chosen, folder)) own -= count;
+          else if (inside(folder, chosen) && (!parent || chosen.length > parent.length)) parent = chosen;
+        }
+        if (own <= 0) continue;
+        const rest = parent ? painted.get(parent) : 0;
+        const gain = Math.sqrt(own) + Math.sqrt(rest - (parent ? own : 0)) - Math.sqrt(rest);
+        if (gain > 1e-9 && (!best || gain > best.gain + 1e-9)) best = { folder, own, parent, gain };
+      }
+      if (!best) break;
+      painted.set(best.folder, best.own);
+      if (best.parent) painted.set(best.parent, painted.get(best.parent) - best.own);
+    }
+    // Obsidian은 먼저 맞는 그룹의 색을 쓴다. 하위 폴더가 위 폴더보다 앞에 와야 제 색을 받는다.
+    const left = [...painted.keys()].sort((x, y) => painted.get(y) - painted.get(x));
+    const ordered = [];
+    while (left.length) {
+      const next = left.findIndex((folder) => !left.some((other) => inside(other, folder)));
+      ordered.push(...left.splice(next, 1));
+    }
+    return ordered;
   }
 
   // 많이 쓰인 태그 순 (키에 '#' 포함)
@@ -3994,18 +4027,15 @@ module.exports = class GraphStyler extends Plugin {
 
   // 색 그룹 쿼리: 폴더(≥2) → 태그 → 폴더(1개)/빈값.
   // 한 vault에서 의미 있는 한 축으로만 칠해 조잡함 방지. (세션 캐시 + 변경 시 무효화)
+  // 끝의 '/'는 이름이 그 글자로 시작하는 다른 노트·폴더(note → notes.md)까지 칠하지 않게 한다.
   getColorQueries(max) {
-    if (!this._queries) {
-      const escape = (f) => `path:"${f.replace(/"/g, '\\"')}"`;
-      const folders = this.detectColorFolders();
-      if (folders.length >= 2) {
-        this._queries = folders.map(escape);
-      } else {
-        const tags = this.detectColorTags();
-        this._queries = tags.length ? tags.map((t) => `tag:${t}`) : folders.map(escape);
-      }
+    if (!this._queries || this._queries.max !== max) {
+      const escape = (f) => `path:"${f.replace(/"/g, '\\"')}/"`;
+      const folders = this.detectColorFolders(max);
+      const tags = folders.length >= 2 ? [] : this.detectColorTags();
+      this._queries = { max, list: tags.length ? tags.slice(0, max).map((t) => `tag:${t}`) : folders.map(escape) };
     }
-    return this._queries.slice(0, max);
+    return this._queries.list;
   }
 
   // 빠른 연속 호출(라이브 드래그)을 직렬화 → graph.json 동시쓰기 레이스 방지 (latest-wins)

@@ -944,7 +944,7 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
   assert.strictEqual(visualOnly.graph['collapse-color-groups'], true);
   assert.strictEqual(visualOnly.graph['collapse-display'], true);
   assert.strictEqual(visualOnly.graph['collapse-forces'], true);
-  assert.strictEqual(visualOnly.graph.colorGroups[0].query, 'path:"notes"');
+  assert.strictEqual(visualOnly.graph.colorGroups[0].query, 'path:"notes/"');
   assert.strictEqual(visualOnly.graph.colorGroups[0].color.rgb, parseInt('38bdf8', 16));
   assert.deepStrictEqual(Object.keys(visualOnly.engineOptions[0]).sort(), ['colorGroups']);
   assert.strictEqual(visualOnly.renderCalls.count, 1);
@@ -1921,7 +1921,7 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
   const reopened = await coreOptionsAtReopen((plugin) => plugin._doApply(preset(true)));
   assert.ok(reopened.atReopen.length > 0);
   for (const options of reopened.atReopen) {
-    assert.deepStrictEqual(options.colorGroups, [{ query: 'path:"notes"', color: { a: 1, rgb: 0x38bdf8 } }]);
+    assert.deepStrictEqual(options.colorGroups, [{ query: 'path:"notes/"', color: { a: 1, rgb: 0x38bdf8 } }]);
     assert.strictEqual(options.nodeSizeMultiplier, 2.1);
     assert.strictEqual(options.search, '');
   }
@@ -2201,4 +2201,23 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
   const raw = { label: 'Public style', colors: ['#123456'], keepColorGroups: true };
   assert.strictEqual(GraphStyler.encodeShareCode(raw), GraphStyler.encodeShareCode(Object.assign({}, raw, { keepColorGroups: false })), 'the vault-only flag is not shared');
   console.log('Color group preservation: apply, Mono, preview, live/disk groups, local graphs, opt-out, UI persistence and sharing passed');
+})().catch((error) => { console.error(error); process.exitCode = 1; });
+
+(async () => {
+  // Folder colours: every colour paints notes, nested folders come before their parent, and notes in
+  // subfolders count for the folder above them.
+  const queriesFor = (folders) => {
+    const { app } = makeHarness();
+    app.vault.getMarkdownFiles = () => Object.entries(folders)
+      .flatMap(([folder, n]) => Array.from({ length: n }, () => ({ parent: { path: folder } })));
+    const plugin = new GraphStyler(app);
+    return plugin.getColorQueries(4);
+  };
+  assert.deepStrictEqual(queriesFor({ Papers: 83, 'Papers/2024': 14, 'Papers/2025': 9, Notes: 21 }),
+    ['path:"Notes/"', 'path:"Papers/2024/"', 'path:"Papers/2025/"', 'path:"Papers/"']);
+  const scattered = { '/': 1 };
+  for (let i = 0; i < 30; i++) scattered[`Projects/p${i}`] = 2;
+  Object.assign(scattered, { Daily: 20, Inbox: 5, People: 8 });
+  assert.deepStrictEqual(queriesFor(scattered), ['path:"Projects/"', 'path:"Daily/"', 'path:"People/"', 'path:"Inbox/"']);
+  assert.deepStrictEqual(queriesFor({ 'A "b"': 2, C: 1 }), ['path:"A \\"b\\"/"', 'path:"C/"']);
 })().catch((error) => { console.error(error); process.exitCode = 1; });
