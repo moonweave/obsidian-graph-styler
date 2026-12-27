@@ -17,7 +17,7 @@ Made by [Moonweave](https://www.instagram.com/phd.ai.log/). [한국어 README](R
 |---|---|
 | What it changes | In `.obsidian/`: `graph.json` (colour groups; physics only for your own presets), a backup `graph.json.styler-bak`, CSS snippets `snippets/graph-styler-<preset>.css`, the enabled-snippet list in `appearance.json`, and its settings in `plugins/graph-styler/data.json`. In the vault: the PNGs you export, in `Graph Styler exports/` unless you choose another folder. |
 | What it never touches | Your notes. It does not create, edit, move or delete them. |
-| Network | None. The only link is "made by Moonweave" in the panel, which opens in your browser if you click it. |
+| Network | None. The panel's only links, "made by Moonweave" and "Ideas and bug reports" (GitHub issues), open in your browser if you click them. |
 | Requirements | Obsidian 1.4.0 or later, desktop only |
 | Languages | English and Korean; the panel follows Obsidian's language |
 | Undo | **↩︎ Restore original** in the panel, or disable the plugin (see [What does Restore restore?](#restore)) |

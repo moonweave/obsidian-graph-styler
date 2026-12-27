@@ -18,7 +18,7 @@ Graph Styler는 Obsidian 그래프 뷰의 색과 글로우를 프리셋 하나�
 <tr><th width="24%">항목</th><th>내용</th></tr>
 <tr><td>바꾸는 파일</td><td><code>.obsidian/</code> 안의 <code>graph.json</code>(색 그룹, 물리 설정은 내 프리셋을 적용할 때만), 백업 <code>graph.json.styler-bak</code>, CSS 스니펫 <code>snippets/graph-styler-&lt;프리셋&gt;.css</code>, <code>appearance.json</code>의 켜진 스니펫 목록, 플러그인 설정 <code>plugins/graph-styler/data.json</code>. vault 안에는 내보낸 PNG(다른 폴더를 고르지 않으면 <code>Graph Styler exports/</code>).</td></tr>
 <tr><td>건드리지 않는 것</td><td>노트. 노트는 만들거나 고치거나 옮기거나 지우지 않습니다.</td></tr>
-<tr><td>네트워크</td><td>쓰지 않습니다. 패널의 "made by Moonweave" 링크는 누를 때만 브라우저에서 열립니다.</td></tr>
+<tr><td>네트워크</td><td>쓰지 않습니다. 패널의 "made by Moonweave"와 "의견·버그 보내기"(GitHub 이슈) 링크는 누를 때만 브라우저에서 열립니다.</td></tr>
 <tr><td>요구 사항</td><td>Obsidian 1.4.0 이상, 데스크톱 전용</td></tr>
 <tr><td>언어</td><td>한국어, 영어(Obsidian 언어 설정을 따름)</td></tr>
 <tr><td>되돌리기</td><td>패널의 <strong>↩︎ 원래대로 되돌리기</strong>, 또는 플러그인 끄기(<a href="#restore">되돌리기는 무엇을 되돌리나요?</a> 참고)</td></tr>

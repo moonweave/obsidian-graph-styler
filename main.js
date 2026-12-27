@@ -9,6 +9,7 @@ const { Plugin, ItemView, Notice, Platform, PluginSettingTab, Setting, Keymap, g
 
 const AUTHOR = 'Moonweave';
 const AUTHOR_URL = 'https://github.com/moonweave';
+const FEEDBACK_URL = 'https://github.com/moonweave/obsidian-graph-styler/issues/new';
 const VIEW_TYPE = 'graph-styler-panel';
 const LIVE_ID = '__live__';
 
@@ -44,6 +45,7 @@ const STRINGS = {
     restored: '↩︎ Restored to original',
     noBackup: 'No backup found',
     by: 'made by ',
+    feedback: 'Ideas and bug reports',
     exportTitle: '🖼️ Export image',
     exportMore: 'More options',
     exportOnlyNote: 'These options only change the saved picture, not your graph.',
@@ -143,6 +145,7 @@ const STRINGS = {
     restored: '↩︎ 원래대로 복구함',
     noBackup: '백업이 없어요',
     by: 'made by ',
+    feedback: '의견·버그 보내기',
     exportTitle: '🖼️ 이미지 내보내기',
     exportMore: '옵션 더 보기',
     exportOnlyNote: '아래 옵션은 저장되는 그림에만 적용되고, 그래프 자체는 바뀌지 않습니다.',
@@ -974,6 +977,10 @@ class StylerView extends ItemView {
     const link = credit.createEl('a', { text: AUTHOR, href: AUTHOR_URL });
     link.setAttr('target', '_blank');
     link.setAttr('rel', 'noopener');
+    credit.createSpan({ text: ' · ' });
+    const feedback = credit.createEl('a', { text: L.feedback, href: FEEDBACK_URL });
+    feedback.setAttr('target', '_blank');
+    feedback.setAttr('rel', 'noopener');
   }
 
   // 접이식 그룹. 열림 상태는 id로 plugin.openGroups에 두어 render()가 다시 그려도 유지된다 — 그룹을 더하려면
