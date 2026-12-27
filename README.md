@@ -156,6 +156,8 @@ Graph Styler writes Obsidian's own colour groups, so you can see and edit them u
 | One folder, no tags | That folder |
 | No folders, no tags | Your existing groups are kept; background, glow and node colours still change |
 
+When the chosen folders hold more than half of your notes, the remaining notes get a quiet grey, so they are not mistaken for one of the folders. Otherwise they keep the preset's own node colour.
+
 With **Keep my color groups** off (the default), **⚪ Mono** clears the groups so every note has the same colour, and applying another preset replaces your colour groups. Turn the option on to preserve them instead. The original `graph.json` is backed up the first time.
 
 ## FAQ and troubleshooting
