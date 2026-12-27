@@ -1024,8 +1024,8 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
   assert.strictEqual(malformedGraph.linkDistance, 30);
   assert.strictEqual(malformedGraph.centerStrength, 0);
   assert.strictEqual(malformedGraph.linkStrength, 1);
-  assert.strictEqual(malformedGraph.lineSizeMultiplier, 2);
-  assert.strictEqual(malformedGraph.textFadeMultiplier, 0);
+  assert.strictEqual(malformedGraph.lineSizeMultiplier, 5);
+  assert.strictEqual(malformedGraph.textFadeMultiplier, -3);
   assert.ok(malformedFiles['.obsidian/snippets/graph-styler-bad-id.css']);
 
   const conflictSafeGraph = await applyPreservesExternalGraphChange();
@@ -2093,7 +2093,7 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
     colors: ['#7dd3fc', '#34d399', '#8899aa', '#8899aa'],
     bg: '#0b1624',
     glow: 100,
-    forces: { node: 4, repel: 0, dist: 500, center: 1, linkS: 0, line: 0.1, fade: 3 },
+    forces: { node: 5, repel: 0, dist: 500, center: 1, linkS: 0, line: 0.1, fade: 3 },
   });
   assert.strictEqual(imported.saved.length, 1);
   assert.deepStrictEqual(imported.saved[0].custom, [imported.raw]);
@@ -2203,7 +2203,118 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
   console.log('Color group preservation: apply, Mono, preview, live/disk groups, local graphs, opt-out, UI persistence and sharing passed');
 })().catch((error) => { console.error(error); process.exitCode = 1; });
 
+// A restart: the snippet of the given preset is enabled, but nothing has been applied in this session.
+async function restartedWith(id, custom = []) {
+  const harness = makeHarness();
+  const { app, files } = harness;
+  files[`.obsidian/snippets/graph-styler-${id}.css`] = `/* graph-styler :: ${id} (auto-generated) */`;
+  app.customCss.enabledSnippets.add(`graph-styler-${id}`);
+  const plugin = new GraphStyler(app);
+  let panel;
+  plugin.registerView = (type, make) => { if (type === 'graph-styler-panel') panel = make; };
+  plugin.loadData = async () => ({ custom: JSON.parse(JSON.stringify(custom)), resumeSnippet: null });
+  await plugin.onload();
+  await plugin._restored;
+  const view = panel({});
+  view.contentEl = new FakeEl('div');
+  view.render();
+  return { plugin, view, ...harness };
+}
+
+const mine = () => ({
+  id: 'mine', label: 'Mine', colors: ['#112233', '#223344', '#334455', '#445566'], bg: '#101010', glow: 90,
+  forces: { node: 1, repel: 9, dist: 100, center: 0.1, linkS: 0.3, line: 1, fade: 1 },
+});
+
 (async () => {
+  // After a restart the panel marks the active preset, and a physics slider keeps its look.
+  {
+    const { plugin, view, engineOptions } = await restartedWith('vapor');
+    assert.strictEqual(plugin.currentPreset && plugin.currentPreset.id, 'vapor');
+    const pressed = view.contentEl.walk().filter((el) => el.attrs['aria-pressed'] === 'true');
+    assert.deepStrictEqual(pressed.map((el) => el.attrs.title), ['Vaporwave']);
+    const { palette, colors } = plugin.currentPreset;
+    assert.deepStrictEqual(plugin.draft.colors, colors);
+    plugin.draft.forces.repel = 5;
+    plugin.previewLive(GraphStyler.presetFromRaw(view.rawFromDraft('__live__')), true);
+    assert.strictEqual(engineOptions.at(-1).repelStrength, 5);
+    assert.strictEqual(engineOptions.at(-1).colorGroups, undefined, 'a physics edit leaves the colour groups alone');
+    assert(plugin.liveStyle.textContent.includes(palette.filter));
+  }
+  // No snippet enabled: nothing is marked as active.
+  {
+    const { app } = makeHarness();
+    const plugin = new GraphStyler(app);
+    await plugin.onload();
+    await plugin._restored;
+    assert.strictEqual(plugin.currentPreset, null);
+  }
+
+  // The editor shows the applied preset's own glow, after applying it and after a restart.
+  {
+    const { plugin } = await restartedWith('neon', [mine()]);
+    await plugin.applyPreset(GraphStyler.presetFromRaw(mine()));
+    assert.strictEqual(plugin.draft.glow, 90);
+    assert.strictEqual((await restartedWith('mine', [mine()])).plugin.draft.glow, 90);
+  }
+
+  // Deleting the preset in use removes its look now, not only after the next restart.
+  {
+    const { plugin } = await restartedWith('neon', [mine(), Object.assign(mine(), { id: 'other' })]);
+    await plugin.applyPreset(GraphStyler.presetFromRaw(mine()));
+    await plugin.deleteCustom('other');
+    assert.strictEqual(plugin.currentPreset.id, 'mine');
+    assert(plugin.liveStyle.textContent);
+    await plugin.deleteCustom('mine');
+    assert.strictEqual(plugin.currentPreset, null);
+    assert.strictEqual(plugin.liveStyle.textContent, '');
+  }
+
+  // "Update" overwrites the preset being edited; built-in presets have nothing to update.
+  {
+    const { plugin, view } = await restartedWith('mine', [mine(), Object.assign(mine(), { id: 'other' })]);
+    const button = () => view.contentEl.walk().find((el) => el.cls.has('gs-update'));
+    assert(button().text.includes('Mine'));
+    plugin.draft.glow = 20;
+    plugin.draft.base = null;
+    plugin.previewLive(GraphStyler.presetFromRaw(view.rawFromDraft('__live__')));
+    await button().onclick();
+    assert.deepStrictEqual(plugin.settings.custom.map((raw) => [raw.id, raw.label, raw.glow]), [['mine', 'Mine', 20], ['other', 'Mine', 90]]);
+    assert.strictEqual(plugin.currentPreset.id, 'mine');
+    await plugin.applyPreset(Object.assign(preset(false), { id: 'neon' }));
+    view.render();
+    assert.strictEqual(button(), undefined);
+  }
+
+  // Changing only physics on a built-in and saving keeps the built-in's exact look, also when shared.
+  {
+    const { plugin, view, files } = await restartedWith('mono');
+    const look = plugin.currentPreset.palette;
+    plugin.draft.forces.repel = 5;
+    const raw = view.rawFromDraft('saved');
+    await plugin.saveCustom(raw);
+    const { id, ...saved } = plugin.currentPreset.palette;
+    assert.deepStrictEqual(Object.assign({ id: 'mono' }, saved), look);
+    assert.deepStrictEqual(JSON.parse(files['.obsidian/graph.json']).colorGroups, [], 'Mono stays without groups');
+    const shared = GraphStyler.decodeShareCode(GraphStyler.encodeShareCode(raw));
+    assert.strictEqual(shared.base, 'mono');
+    assert.strictEqual(GraphStyler.presetFromRaw(Object.assign({ id: 'x' }, shared)).palette.filter, look.filter);
+    assert.strictEqual(GraphStyler.presetFromRaw(Object.assign(mine(), { base: 'constructor' })).palette.bg3, '#101010', 'unknown bases are ignored');
+    // Editing a colour starts a look of its own.
+    view.render();
+    const colour = view.contentEl.walk().find((el) => el.type === 'color');
+    global.window.requestAnimationFrame = () => 1;
+    colour.value = '#abcdef';
+    colour.oninput();
+    assert.strictEqual(view.rawFromDraft('y').base, undefined);
+  }
+
+  // Values Obsidian's own sliders allow survive (text fade -3..3, node size and link thickness 0.1..5).
+  {
+    const { graph } = GraphStyler.presetFromRaw(Object.assign(mine(), { forces: { node: 0.1, line: 4.5, fade: -2 } }));
+    assert.deepStrictEqual([graph.nodeSizeMultiplier, graph.lineSizeMultiplier, graph.textFadeMultiplier], [0.1, 4.5, -2]);
+  }
+
   // Folder colours: every colour paints notes, nested folders come before their parent, and notes in
   // subfolders count for the folder above them.
   const queriesFor = (folders) => {

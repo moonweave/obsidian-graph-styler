@@ -60,7 +60,9 @@ Obsidian에서 **설정 → 커뮤니티 플러그인 → 탐색**을 열고 "Gr
 
 ### 내 프리셋 만들기
 
-접혀 있는 **🎛️ 커스터마이즈**를 펼쳐 그룹 색, 배경, 글로우를 고르고 물리 슬라이더를 움직이면 그래프가 바로 따라 바뀝니다. 이름을 붙이고 **💾 내 프리셋으로 저장**을 누르면 *내 프리셋*에 추가됩니다.
+접혀 있는 **🎛️ 커스터마이즈**를 펼쳐 그룹 색, 배경, 글로우를 고르고 물리 슬라이더를 움직이면 그래프가 바로 따라 바뀝니다. 이름을 붙이고 **💾 내 프리셋으로 저장**을 누르면 *내 프리셋*에 추가됩니다. 나중에 고치려면 그 프리셋을 적용하고 값을 바꾼 뒤 **“이름” 업데이트**를 누르세요. 이름과 저장해 둔 필터는 그대로 남습니다.
+
+기본 프리셋에서 글로우 아래의 슬라이더만 바꿔 저장하면 그 프리셋의 모습이 그대로 유지됩니다.
 
 <img src="docs/customize-ko.png" width="288" alt="색 선택, 슬라이더, 내 프리셋으로 저장 버튼이 있는 펼쳐진 커스터마이즈 그룹" />
 
@@ -218,7 +220,7 @@ vault 안의 `Graph Styler exports` 폴더(또는 **이미지 저장 폴더**에
 - 명령: `graph-styler:open-graph-styler`, `graph-styler:export-graph-png`, `graph-styler:open-3d-graph`(`experimental3d`가 켜져 있을 때만 보임), 그리고 프리셋 id별 `graph-styler:apply-<id>`(`neon`, `galaxy`, `aurora`, `sunset`, `vapor`, `ocean`, `forest`, `candy`, `gold`, `cyber`, `nord`, `dracula`, `catppuccin`, `mono`).
 - 쓰는 파일: `.obsidian/graph.json`, `.obsidian/graph.json.styler-bak`(처음 바꾸기 전 백업, 덮어쓰지 않음), `.obsidian/snippets/graph-styler-<id>.css`, `.obsidian/appearance.json`(켜진 스니펫), `.obsidian/plugins/graph-styler/data.json`, 내보내기 폴더(`exportFolder`, 기본 `Graph Styler exports`, 비우면 vault 맨 위)의 `graph-<프리셋>[-<노트>]-<YYYYMMDD-HHmm>[-<n>].png`. 노트는 쓰지 않습니다.
 - 설정(`data.json`): `custom`(저장한 프리셋), `exportFolder`, `openAfterExport`, `lastExport`(마지막으로 저장한 이미지 경로), `exportScale`(1–4), `exportOptions`(`fit`, `aspect`: `original` \| `1:1` \| `4:5`, `caption`: `date`, `notes`, `preset`), `experimental3d`(3D 그래프 켜기, 기본 꺼짐), `graph3dLook`(`original` 또는 `deep-space`, 기본 `original`), `graph3dLayout`(`force`, `orbital`, `globe`, 기본 `force`), `orbitalCenterPath`(선택 사항인 vault 경로), `rotate3d`(자동 회전, 기본 켜짐), `rotate3dSpeed`(rad/s, 0.02–0.6, 기본 0.12), `resumeSnippet`(내부용).
-- 공유 코드: `gs1.` + base64url(JSON `{v:1, label, colors[4], bg, glow, forces}`). `forces`에는 `node`, `repel`, `dist`, `center`, `linkS`, `line`, `fade`가 들어갑니다. `gs2.`는 `v:2`이고 `search`, `showTags`, `showAttachments`, `hideUnresolved`, `showOrphans`, `showArrow`를 담은 `view`가 추가됩니다. 코드에는 id가 없으며 가져올 때 값을 허용 범위 안으로 맞춥니다.
+- 공유 코드: `gs1.` + base64url(JSON `{v:1, label, colors[4], bg, glow, forces}`). `forces`에는 `node`, `repel`, `dist`, `center`, `linkS`, `line`, `fade`가 들어갑니다. 선택 항목 `base`는 모습을 그대로 쓸 기본 프리셋 id입니다. 0.4.2 이하는 이를 무시하고 네 가지 색으로 비슷하게 그립니다. `gs2.`는 `v:2`이고 `search`, `showTags`, `showAttachments`, `hideUnresolved`, `showOrphans`, `showArrow`를 담은 `view`가 추가됩니다. 코드에는 id가 없으며 가져올 때 값을 허용 범위 안으로 맞춥니다.
 - 네트워크: 쓰지 않음.
 
 ## 개발과 기여

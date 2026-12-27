@@ -58,7 +58,9 @@ The option is off by default, remembered for this vault and not included in shar
 
 ### Make your own preset
 
-Expand **🎛️ Customize**, pick group colours, a background and the glow, and move the physics sliders. The graph follows as you drag. Name it and select **💾 Save as preset**; it appears under *My presets*.
+Expand **🎛️ Customize**, pick group colours, a background and the glow, and move the physics sliders. The graph follows as you drag. Name it and select **💾 Save as preset**; it appears under *My presets*. To change it later, apply it, adjust it and select **Update “name”**; the name and any saved filters stay.
+
+If you change only the sliders below the glow on a built-in preset, the saved preset keeps that preset's exact look.
 
 <img src="docs/customize.png" width="288" alt="The expanded Customize group with colour pickers, sliders and the Save as preset button" />
 
@@ -216,7 +218,7 @@ Open the developer console (Cmd+Opt+I on macOS, Ctrl+Shift+I on Windows and Linu
 - Commands: `graph-styler:open-graph-styler`, `graph-styler:export-graph-png`, `graph-styler:open-3d-graph` (listed only while `experimental3d` is on), and `graph-styler:apply-<id>` for the preset ids `neon`, `galaxy`, `aurora`, `sunset`, `vapor`, `ocean`, `forest`, `candy`, `gold`, `cyber`, `nord`, `dracula`, `catppuccin`, `mono`.
 - Files written: `.obsidian/graph.json`, `.obsidian/graph.json.styler-bak` (first-change backup, never overwritten), `.obsidian/snippets/graph-styler-<id>.css`, `.obsidian/appearance.json` (enabled snippets), `.obsidian/plugins/graph-styler/data.json`, and exported `graph-<preset>[-<note>]-<YYYYMMDD-HHmm>[-<n>].png` in the export folder (`exportFolder`, default `Graph Styler exports`; empty = vault root). Notes are never written.
 - Settings (`data.json`): `custom` (saved presets), `exportFolder`, `openAfterExport`, `lastExport` (path of the last saved image), `exportScale` (1–4), `exportOptions` (`fit`, `aspect`: `original` \| `1:1` \| `4:5`, `caption`: `date`, `notes`, `preset`), `experimental3d` (3D graph on/off, default off), `graph3dLook` (`original` or `deep-space`, default `original`), `graph3dLayout` (`force`, `orbital` or `globe`, default `force`), `orbitalCenterPath` (optional vault path), `rotate3d` (auto-rotate, default on), `rotate3dSpeed` (rad/s, 0.02–0.6, default 0.12), `resumeSnippet` (internal).
-- Share codes: `gs1.` + base64url(JSON `{v:1, label, colors[4], bg, glow, forces}`), where `forces` holds `node`, `repel`, `dist`, `center`, `linkS`, `line`, `fade`. `gs2.` is the same with `v:2` and a `view` object holding `search`, `showTags`, `showAttachments`, `hideUnresolved`, `showOrphans`, `showArrow`. Codes never contain an id; values are clamped on import.
+- Share codes: `gs1.` + base64url(JSON `{v:1, label, colors[4], bg, glow, forces}`), where `forces` holds `node`, `repel`, `dist`, `center`, `linkS`, `line`, `fade`. An optional `base` names the built-in preset whose exact look is kept; versions up to 0.4.2 ignore it and approximate the look from the four colours. `gs2.` is the same with `v:2` and a `view` object holding `search`, `showTags`, `showAttachments`, `hideUnresolved`, `showOrphans`, `showArrow`. Codes never contain an id; values are clamped on import.
 - Network: none.
 
 ## Development and contributing
