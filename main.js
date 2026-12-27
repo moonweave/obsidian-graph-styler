@@ -305,6 +305,29 @@ ${graphPane(' > canvas ~ iframe')} { pointer-events: none; }
 `;
 }
 
+// 폴더 색이 노트 대부분을 덮을 때 나머지 노트가 받는 색. 프리셋의 fill은 대부분 폴더 색 하나와 같아서
+// 색 그룹이 없는 노트가 그 폴더의 노트처럼 보였다. 선 색이 조금 도는 회색을, 글로우 filter를 거친 뒤의
+// 배경 대비가 4:1에 가장 가깝게 고른다(filter가 채도를 키우므로 거치기 전 색으로는 맞출 수 없다).
+function quietPalette(palette) {
+  const light = (rgb) => rgb
+    .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0.05);
+  const bg = palette.bg1.startsWith('#') ? rgbOf(palette.bg1) : palette.bg1.match(/[\d.]+/g).slice(0, 3).map(Number);
+  const back = light(bg.map((v) => v / 255));
+  let fill = palette.fill;
+  let miss = Infinity;
+  for (let v = 0; v < 256; v += 1) {
+    const candidate = mix(toHex([v, v, v]), palette.line, 0.25);
+    const front = light(applyCssFilter(rgbOf(candidate).map((c) => c / 255), palette.filter));
+    const off = Math.abs(Math.max(front, back) / Math.min(front, back) - 4);
+    if (off < miss) {
+      miss = off;
+      fill = candidate;
+    }
+  }
+  return Object.assign({}, palette, { fill });
+}
+
 // 테마 관련 옵션만. 구조적 사용자 설정(hideUnresolved/showAttachments/showArrow)은
 // 일부러 건드리지 않아 사용자 선호를 보존한다.
 const BASE_GRAPH = {
@@ -3950,7 +3973,7 @@ module.exports = class GraphStyler extends Plugin {
     if (this.currentPreset) return;
     const preset = this.findPreset(await this.enabledSnippetId());
     if (!preset || this.currentPreset) return;
-    this.currentPreset = Object.assign({}, preset, { graph: {} });
+    this.currentPreset = Object.assign({}, preset, { palette: await this.snippetPalette(preset), graph: {} });
     this.syncDraftLook(preset);
     this.refreshViews();
   }
@@ -3983,8 +4006,8 @@ module.exports = class GraphStyler extends Plugin {
     if (!preset) return false;
     const adapter = this.app.vault.adapter;
     const path = `${this.app.vault.configDir}/snippets/graph-styler-${id}.css`;
-    const css = makeGlowCss(preset.palette);
     if (!(await adapter.exists(path))) return false;
+    const css = makeGlowCss(await this.snippetPalette(preset));
     const current = (await adapter.read(path)).replace(/\r\n/g, '\n');
     // 사용자가 손으로 고친 파일(생성 머리말이 없음)은 건드리지 않는다.
     if (current === css || !current.startsWith(`/* graph-styler :: ${id} (auto-generated) */`)) return false;
@@ -4017,6 +4040,15 @@ module.exports = class GraphStyler extends Plugin {
       }
     }
     return found;
+  }
+
+  // 저장된 스니펫이 쓰는 팔레트. 기본 노드 색은 적용할 때 정해지므로 파일에서 읽는다 — 업데이트나 재시작만으로
+  // 쓰던 그래프의 색이 바뀌지 않는다.
+  async snippetPalette(preset) {
+    const path = `${this.app.vault.configDir}/snippets/graph-styler-${preset.id}.css`;
+    if (!(await this.app.vault.adapter.exists(path))) return preset.palette;
+    const quiet = quietPalette(preset.palette);
+    return (await this.app.vault.adapter.read(path)).includes(`{ color: ${quiet.fill}; }`) ? quiet : preset.palette;
   }
 
   async removeSentinelSnippet() {
@@ -4115,9 +4147,21 @@ module.exports = class GraphStyler extends Plugin {
       const escape = (f) => `path:"${f.replace(/"/g, '\\"')}/"`;
       const folders = this.detectColorFolders(max);
       const tags = folders.length >= 2 ? [] : this.detectColorTags();
-      this._queries = { max, list: tags.length ? tags.slice(0, max).map((t) => `tag:${t}`) : folders.map(escape) };
+      const files = tags.length ? [] : this.app.vault.getMarkdownFiles();
+      const inGroup = files.filter((file) => file.parent && folders.some((folder) => `${file.parent.path}/`.startsWith(`${folder}/`)));
+      this._queries = {
+        max,
+        list: tags.length ? tags.slice(0, max).map((t) => `tag:${t}`) : folders.map(escape),
+        coverMost: inGroup.length * 2 > files.length,
+      };
     }
     return this._queries.list;
+  }
+
+  // 색 그룹과 함께 쓸 팔레트. 폴더 색이 노트의 절반 이하만 덮으면(대부분 최상위에 있거나 태그로 나눈 vault)
+  // 차분한 기본 색이 그래프 전체를 회색으로 만들므로 프리셋 색을 그대로 둔다.
+  paletteWithGroups(preset) {
+    return this._queries.coverMost ? quietPalette(preset.palette) : preset.palette;
   }
 
   // 빠른 연속 호출(라이브 드래그)을 직렬화 → graph.json 동시쓰기 레이스 방지 (latest-wins)
@@ -4151,16 +4195,20 @@ module.exports = class GraphStyler extends Plugin {
     try {
       await this.backupOnce();
       const graphOptions = graphOptionsForPreset(preset);
+      let palette = preset.palette;
       if (keepGroups) {
         delete graphOptions.colorGroups;
       } else if (preset.colors.length === 0) {
         graphOptions.colorGroups = [];                 // mono: 강제 단색
       } else {
         const queries = this.getColorQueries(preset.colors.length);
-        if (queries.length) graphOptions.colorGroups = makeGroups(queries, preset.colors);
+        if (queries.length) {
+          graphOptions.colorGroups = makeGroups(queries, preset.colors);
+          palette = this.paletteWithGroups(preset);
+        }
         // 폴더·태그 둘 다 없으면(완전 평면 vault) 기존 colorGroups 보존 — 덮어쓰지 않음
       }
-      const css = makeGlowCss(preset.palette);
+      const css = makeGlowCss(palette);
       this.ensureLiveStyle();
       const merged = await this.writeGraph(graphOptions, keepGroups);
       this.liveStyle.textContent = css;                  // graph.json 확정 뒤 즉시 시각 반영
@@ -4173,7 +4221,7 @@ module.exports = class GraphStyler extends Plugin {
         shown = await this.reloadGraph(graphOptions, live, true, preset.applyForces);
       }
       this.currentForceOptions = forceOptionsFromGraph(merged);
-      this.currentPreset = Object.assign({}, preset, { graph: Object.assign({}, graphOptions) });
+      this.currentPreset = Object.assign({}, preset, { palette, graph: Object.assign({}, graphOptions) });
       if (!live && this.draft) {
         this.draft.forces = draftFromGraph(merged).forces;
         this.syncDraftLook(preset);
@@ -4355,15 +4403,18 @@ module.exports = class GraphStyler extends Plugin {
   previewLive(preset, preserveAppearance = false) {
     const current = preserveAppearance && this.currentPreset;
     if (current) preset = Object.assign({}, preset, { palette: current.palette, colors: current.colors });
-    this.ensureLiveStyle();
-    this.liveStyle.textContent = makeGlowCss(preset.palette);
     const graphOptions = graphOptionsForPreset(preset);
     if (this.settings.keepColorGroups === true) {
       delete graphOptions.colorGroups;
     } else if (!current && preset.colors.length) {
       const queries = this.getColorQueries(preset.colors.length);
-      if (queries.length) graphOptions.colorGroups = makeGroups(queries, preset.colors);
+      if (queries.length) {
+        graphOptions.colorGroups = makeGroups(queries, preset.colors);
+        preset = Object.assign({}, preset, { palette: this.paletteWithGroups(preset) });
+      }
     }
+    this.ensureLiveStyle();
+    this.liveStyle.textContent = makeGlowCss(preset.palette);
     if (preset.applyForces) this.currentForceOptions = forceOptionsFromGraph(graphOptions);
     this.previewGraphOptions = Object.assign({}, graphOptions);
     this.currentPreset = Object.assign({}, preset, { graph: Object.assign({}, current && current.graph, graphOptions) });

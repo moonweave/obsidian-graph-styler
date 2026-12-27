@@ -2204,10 +2204,10 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
 })().catch((error) => { console.error(error); process.exitCode = 1; });
 
 // A restart: the snippet of the given preset is enabled, but nothing has been applied in this session.
-async function restartedWith(id, custom = []) {
+async function restartedWith(id, custom = [], css = `/* graph-styler :: ${id} (auto-generated) */`) {
   const harness = makeHarness();
   const { app, files } = harness;
-  files[`.obsidian/snippets/graph-styler-${id}.css`] = `/* graph-styler :: ${id} (auto-generated) */`;
+  files[`.obsidian/snippets/graph-styler-${id}.css`] = css;
   app.customCss.enabledSnippets.add(`graph-styler-${id}`);
   const plugin = new GraphStyler(app);
   let panel;
@@ -2338,6 +2338,40 @@ const mine = () => ({
   assert.strictEqual(groupOf(templates, '_templates/research'), 'path:"_templates/"');
   // Packages' own documents are not the user's notes and get no colour of their own.
   assert.deepStrictEqual(queriesFor({ Notes: 5, Daily: 3, 'app/node_modules/a': 90, 'node_modules/b': 80 }), ['path:"Notes/"', 'path:"Daily/"']);
+
+  // Notes in no group: quiet when the folder colours cover most notes, else the preset's own colour.
+  const VIVID = '#7afcff';
+  const fillOf = (css) => css.match(/color-fill \{ color: (#[0-9a-f]{6}); \}/)[1];
+  const vaultOf = (folders) => () => Object.entries(folders)
+    .flatMap(([folder, n]) => Array.from({ length: n }, () => ({ parent: { path: folder } })));
+  const fillAfterApply = async (folders, { keep = false, tags = null } = {}) => {
+    const { plugin, app, files } = await restartedWith('vapor');
+    app.vault.getMarkdownFiles = vaultOf(folders);
+    if (tags) app.metadataCache = { getTags: () => tags };
+    plugin._queries = null;
+    plugin.settings.keepColorGroups = keep;
+    await plugin.applyPreset(plugin.findPreset('vapor'));
+    const saved = fillOf(files['.obsidian/snippets/graph-styler-vapor.css']);
+    assert.strictEqual(fillOf(plugin.liveStyle.textContent), saved);
+    return saved;
+  };
+  const QUIET = await fillAfterApply({ Notes: 6, Daily: 3, '/': 2 });
+  assert.notStrictEqual(QUIET, VIVID);
+  assert.strictEqual(await fillAfterApply({ Notes: 2, Daily: 2, '/': 40 }), VIVID, 'a vault with most notes at the top stays colourful');
+  assert.strictEqual(await fillAfterApply({ Notes: 6, '/': 1 }, { tags: { '#a': 3 } }), VIVID);
+  assert.strictEqual(await fillAfterApply({ Notes: 6, Daily: 3 }, { keep: true }), VIVID);
+  // A physics edit, a new session and an update keep the colour the graph already has.
+  for (const fill of [QUIET, VIVID]) {
+    const first = await restartedWith('vapor');
+    first.app.vault.getMarkdownFiles = vaultOf(fill === QUIET ? { Notes: 6, Daily: 3 } : { Notes: 1, Daily: 1, '/': 9 });
+    first.plugin._queries = null;
+    await first.plugin.applyPreset(first.plugin.findPreset('vapor'));
+    const css = first.files['.obsidian/snippets/graph-styler-vapor.css'];
+    const next = await restartedWith('vapor', [], css.replace('contrast(', 'contrast( '));
+    assert.strictEqual(next.files['.obsidian/snippets/graph-styler-vapor.css'], css, 'an outdated file is refreshed with the same colour');
+    next.plugin.previewLive(GraphStyler.presetFromRaw(next.view.rawFromDraft('__live__')), true);
+    assert.strictEqual(fillOf(next.plugin.liveStyle.textContent), fill);
+  }
 
   // Exporting the whole graph gives lines that were off screen the current colour; visible lines keep fading.
   const stale = new FakeGraphRenderer(16384);
