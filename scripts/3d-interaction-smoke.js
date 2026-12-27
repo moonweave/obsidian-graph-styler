@@ -15,7 +15,8 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, arg, i, all
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const P = `app.plugins.plugins['graph-styler']`;
 const V = `${P}.views3d()[0]`;
-const GROUP = `document.querySelector('.gs-3d-center').closest('details')`;
+const CLOSE = `app.workspace.getLeavesOfType('graph-styler-3d').forEach(l=>l.detach())`;
+const GROUP = `document.querySelector('.gs-open-3d').closest('details')`;
 
 async function main() {
   const { ws, call, js, title } = await connect();
@@ -84,7 +85,7 @@ async function main() {
     fs.writeFileSync(path.join(args.screens, `${name}.png`), Buffer.from(response.result.data, 'base64'));
   };
   const reopen = async () => {
-    await js(`(async()=>{const p=${P};await p.setExperimental3d(false,false);await p.setExperimental3d(true,false);await p.open3d();})()`);
+    await js(`(async()=>{const p=${P};${CLOSE};await p.open3d();})()`);
     await wait(`!!${V}?.data`, Boolean, '3D rebuild');
   };
   let baselineOptions;
@@ -104,7 +105,7 @@ async function main() {
     await call('Emulation.setFocusEmulationEnabled', { enabled: true });
     await call('Emulation.setDeviceMetricsOverride', { width: 1100, height: 850, deviceScaleFactor: 1, mobile: false });
     assert.strictEqual(await js(`document.querySelectorAll('.modal-container').length`), 0, 'no modal may intercept real input');
-    await js(`(async()=>{const p=${P};await p.setExperimental3d(true,false);await p.open3d();await p.setRotate3d(false);app.workspace.leftSplit.collapse();await p.activateView();})()`);
+    await js(`(async()=>{const p=${P};await p.open3d();await p.setRotate3d(false);app.workspace.leftSplit.collapse();await p.activateView();})()`);
     baselineOptions = await js(`${P}.readGraphOptions()`);
     await js(`${GROUP}.open=true`);
     for (const [lookIndex, look] of ['original', 'deep-space'].entries()) {
@@ -179,7 +180,7 @@ async function main() {
     await js(`${P}.open3d()`);
 
     await js(`${P}.activateView(); ${GROUP}.open=true`);
-    const rotationBox = `${GROUP}.querySelectorAll('input[type=checkbox]')[1]`;
+    const rotationBox = `${GROUP}.querySelector('input[type=checkbox]')`;
     await clickElement(rotationBox);
     await wait(`${P}.rotate3d`, Boolean, 'rotation toggle');
     await js(`${GROUP}.querySelector('input[type=range]').focus()`);
@@ -219,18 +220,18 @@ async function main() {
     await call('Emulation.clearDeviceMetricsOverride');
 
     await js(`${P}.activateView(); ${GROUP}.open=true; window.__gsQaClosed=${V}; true`);
-    await clickElement(`document.querySelector('.gs-3d-switch')`);
-    await wait(`${P}.views3d().length`, n => n === 0, '3D checkbox closes tab');
-    const cleanup = await js(`(()=>{const v=window.__gsQaClosed;return {disposed:v.disposed,canvas:v.canvas,gl:v.gl,worker:v.worker,raf:v.raf,command:app.commands.commands['graph-styler:open-3d-graph'].checkCallback(true)};})()`);
-    assert.deepStrictEqual(cleanup, { disposed: true, canvas: null, gl: null, worker: null, raf: 0, command: false });
-    record('3D off: tab, worker, RAF, GPU and command cleanup', cleanup);
+    await js(CLOSE);
+    await wait(`${P}.views3d().length`, n => n === 0, '3D tab closes');
+    const cleanup = await js(`(()=>{const v=window.__gsQaClosed;return {disposed:v.disposed,canvas:v.canvas,gl:v.gl,worker:v.worker,raf:v.raf};})()`);
+    assert.deepStrictEqual(cleanup, { disposed: true, canvas: null, gl: null, worker: null, raf: 0 });
+    record('closing the tab cleans up worker, RAF and GPU', cleanup);
     await js(`delete window.__gsQaClosed`);
     for (let i = 0; i < 5; i++) {
-      await js(`(async()=>{const p=${P};await p.setExperimental3d(true,false);await Promise.all([p.open3d(),p.open3d(),p.open3d()]);})()`);
+      await js(`(async()=>{const p=${P};await Promise.all([p.open3d(),p.open3d(),p.open3d()]);})()`);
       assert.strictEqual(await js(`${P}.views3d().length`), 1);
-      await js(`${P}.setExperimental3d(false,false)`);
+      await js(CLOSE);
     }
-    record('five enable/open/disable cycles and concurrent opens');
+    record('five open/close cycles and concurrent opens');
     await js(`${P}.setGraph3dOptions({look:'deep-space',layout:'orbital',centerPath:${JSON.stringify(center)}})`);
     await js(`(async()=>{await app.plugins.disablePlugin('graph-styler');await app.plugins.enablePlugin('graph-styler');})()`);
     assert.deepStrictEqual(await js(`(()=>{const s=${P}.settings;return [s.graph3dLook,s.graph3dLayout,s.orbitalCenterPath];})()`), ['deep-space', 'orbital', center]);

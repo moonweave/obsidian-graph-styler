@@ -1,6 +1,6 @@
 'use strict';
 
-// 3D graph (experimental): data extraction, colour-group matching, start positions, and layout invariants.
+// 3D graph: data extraction, colour-group matching, start positions, and layout invariants.
 // The view itself needs WebGL and a running Obsidian; scripts/input-smoke.js and the release checks cover it.
 
 const assert = require('assert');
@@ -14,7 +14,7 @@ global.document = { head: { createEl: () => ({ remove() {} }) } };
 const originalLoad = Module._load;
 Module._load = function load(request, parent, isMain) {
   if (request === 'obsidian') {
-    return { Plugin: class {}, ItemView: class {}, PluginSettingTab: class {}, Setting: class {}, Notice: class {}, FuzzySuggestModal: class { setPlaceholder() {} } };
+    return { Plugin: class {}, ItemView: class {}, Notice: class {}, FuzzySuggestModal: class { setPlaceholder() {} } };
   }
   return originalLoad.call(this, request, parent, isMain);
 };
@@ -125,7 +125,7 @@ function stubView() {
     clearTimeout() {},
   };
   const doc = { hidden: false };
-  const view = new Graph3DView({}, { settings: { experimental3d: true }, rotate3d: true, rotate3dSpeed: 0.12 });
+  const view = new Graph3DView({}, { settings: {}, rotate3d: true, rotate3dSpeed: 0.12 });
   view.contentEl = { win, doc };
   const handlers = {};
   const targets = {};
@@ -318,7 +318,7 @@ function stubView() {
   const { view, handlers, targets, win, doc } = stubView();
   const observed = [];
   win.ResizeObserver = class { constructor(cb) { this.cb = cb; } observe(el) { observed.push(el); } disconnect() {} };
-  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}) });
+  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}), createEl: el });
   Object.assign(view.contentEl, { empty() {}, addClass() {}, createEl: (tag) => el(tag), createDiv: () => el('div') });
   view.app = { workspace: { on: () => ({}) }, vault: { on: () => ({}) } };
   view.registerEvent = () => {};
@@ -386,7 +386,7 @@ function stubView() {
   win.ResizeObserver = class { constructor(cb) { resized = cb; } observe() {} disconnect() {} };
   view.app = { workspace: { on: () => ({}) }, vault: { on: () => ({}) } };
   view.registerEvent = () => {};
-  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}) });
+  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}), createEl: el });
   Object.assign(view.contentEl, { empty() {}, addClass() {}, createEl: (tag) => el(tag), createDiv: () => el('div') });
   view.build = async () => {};
   view.onOpen().then(() => {
@@ -603,7 +603,7 @@ function uploads(calls) {
   view.app = { workspace: { on: () => ({}) }, vault: { on: (name, cb) => { raw.push(cb); return {}; } } };
   view.plugin.graphPath = () => '.obsidian/graph.json';
   view.registerEvent = () => {};
-  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}) });
+  const el = (tag) => ({ tag, remove() {}, getContext: () => ({}), createEl: el });
   Object.assign(view.contentEl, { empty() {}, addClass() {}, createEl: (tag) => el(tag), createDiv: () => el('div') });
   win.ResizeObserver = class { observe() {} disconnect() {} };
   view.build = async () => {};

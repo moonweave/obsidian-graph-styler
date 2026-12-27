@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const { Plugin, ItemView, Notice, Platform, PluginSettingTab, Setting, Keymap, getAllTags, FuzzySuggestModal } = require('obsidian');
+const { Plugin, ItemView, Notice, Platform, Keymap, getAllTags, FuzzySuggestModal } = require('obsidian');
 
 const AUTHOR = 'Moonweave';
 const AUTHOR_URL = 'https://github.com/moonweave';
@@ -80,6 +80,7 @@ const STRINGS = {
     captionNoteCount: (n) => (n === 1 ? '1 note' : `${n} notes`),
     customize: '🎛️ Customize',
     customizeNote: 'Customize changes graph physics live. Save it only if you want a reusable custom preset.',
+    customize3dNote: 'In the 3D graph, physics applies to the Force layout. Orbital and Globe use size, colours and line width. Text fade is 2D only.',
     active: 'active',
     myPresets: 'My presets',
     shareCode: '📋 Share code',
@@ -98,16 +99,11 @@ const STRINGS = {
     imported: (n) => `📥 “${n}” added to My presets`,
     badCode: 'That share code is not valid',
     open3dCmd: 'Open 3D graph',
-    view3d: '3D graph (experimental)',
-    experimental: 'Experimental',
-    exp3dName: '3D graph view',
-    exp3dDesc: 'Adds the command “Open 3D graph”: your notes and links in 3D, in the colours of the current preset. Early version — it may change or be removed.',
-    exp3dOn: 'Open it from the command palette: “Graph Styler: Open 3D graph”',
-    off3d: 'The 3D graph is turned off. Turn on “3D graph view” in Settings → Graph Styler → Experimental.',
+    view3d: '3D graph',
     noWebgl3d: 'The 3D graph needs WebGL 2, which is not available here.',
     lost3d: 'Drawing paused because the graphics context was lost. It resumes when the system gives it back.',
     empty3d: 'There are no notes to show yet.',
-    group3d: '🧊 3D (experimental)',
+    group3d: '🧊 3D graph',
     panel3dNote: 'A new tab with your notes and links in 3D, in the colours of the current preset.',
     rotate3d: 'Auto-rotate',
     startRotate3d: 'Start rotation',
@@ -117,6 +113,16 @@ const STRINGS = {
     layout3d: 'Layout',
     center3d: 'Orbital center',
     center3dAuto: 'Automatic (highest-degree note)',
+    center3dChoose: 'Choose note…',
+    center3dReset: 'Automatic',
+    center3dSearch: 'Search note title or path',
+    center3dSelected: (name) => `Selected: ${name}`,
+    center3dMissing: 'Note not found',
+    center3dNow: (path) => `Current center: ${path || 'None'}`,
+    center3dNowAuto: ' · Automatic',
+    center3dNowFallback: ' · Selected note is absent from this graph; using automatic fallback',
+    refresh3d: 'Refresh from 2D graph',
+    refresh3dNote: 'Reload current 2D filters, notes and links. Resets the camera.',
     look3dOriginal: 'Original',
     look3dDeepSpace: 'Deep Space',
     layout3dForce: 'Force graph',
@@ -181,6 +187,7 @@ const STRINGS = {
     captionNoteCount: (n) => `노트 ${n}개`,
     customize: '🎛️ 커스터마이즈',
     customizeNote: '커스터마이즈는 그래프 물리를 실시간으로 바꿉니다. 다시 쓸 설정만 프리셋으로 저장하세요.',
+    customize3dNote: '3D 그래프에서 물리 설정은 힘 기반 배치에만 적용됩니다. 궤도와 지구본에는 크기·색·선 굵기만 적용되고, 텍스트 표시 설정은 2D에만 적용됩니다.',
     active: '현재 적용됨',
     myPresets: '내 프리셋',
     shareCode: '📋 공유 코드',
@@ -199,16 +206,11 @@ const STRINGS = {
     imported: (n) => `📥 “${n}” 내 프리셋에 추가됨`,
     badCode: '유효하지 않은 공유 코드입니다',
     open3dCmd: '3D 그래프 열기',
-    view3d: '3D 그래프 (실험 기능)',
-    experimental: '실험 기능',
-    exp3dName: '3D 그래프 보기',
-    exp3dDesc: '“3D 그래프 열기” 명령을 추가해요. 노트와 링크를 지금 프리셋의 색으로 입체로 보여 줘요. 초기 버전이라 바뀌거나 빠질 수 있어요.',
-    exp3dOn: '명령 팔레트에서 “Graph Styler: 3D 그래프 열기”로 열 수 있어요',
-    off3d: '3D 그래프가 꺼져 있어요. 설정 → Graph Styler → 실험 기능에서 “3D 그래프 보기”를 켜 주세요.',
+    view3d: '3D 그래프',
     noWebgl3d: '3D 그래프에는 WebGL 2가 필요한데, 여기서는 쓸 수 없어요.',
     lost3d: '그래픽 문맥을 잃어 그리기를 멈췄어요. 시스템이 돌려주면 다시 그려요.',
     empty3d: '아직 보여 줄 노트가 없어요.',
-    group3d: '🧊 3D (실험)',
+    group3d: '🧊 3D 그래프',
     panel3dNote: '새 탭에 노트와 링크를 지금 프리셋의 색으로 입체로 보여 줘요.',
     rotate3d: '자동 회전',
     startRotate3d: '회전 시작',
@@ -218,6 +220,16 @@ const STRINGS = {
     layout3d: '노드 배치',
     center3d: '궤도 중심 노트',
     center3dAuto: '자동 (연결이 가장 많은 노트)',
+    center3dChoose: '노트 선택…',
+    center3dReset: '자동',
+    center3dSearch: '노트 제목 또는 경로 검색',
+    center3dSelected: (name) => `선택: ${name}`,
+    center3dMissing: '노트를 찾을 수 없음',
+    center3dNow: (path) => `현재 중심: ${path || '없음'}`,
+    center3dNowAuto: ' · 자동',
+    center3dNowFallback: ' · 선택한 노트가 이 그래프에 없어 자동 대체됨',
+    refresh3d: '2D 그래프에서 새로고침',
+    refresh3dNote: '현재 2D 필터와 노트·링크를 다시 불러옵니다. 카메라가 초기화됩니다.',
     look3dOriginal: '기본',
     look3dDeepSpace: '딥 스페이스',
     layout3dForce: '힘 기반 그래프',
@@ -1056,9 +1068,7 @@ class StylerView extends ItemView {
     const draft = this.plugin.draft;
     const details = this.group(c, 'customize', L.customize);
     details.createEl('p', { text: L.customizeNote, cls: 'gs-note' });
-    details.createEl('p', { text: detectLang() === 'ko'
-      ? '3D Force에서 물리 설정이 적용됩니다. Orbital·Globe에서는 크기·색·선 굵기만 적용되며, Text fade는 2D 전용입니다.'
-      : 'Physics settings apply to 3D Force. Orbital and Globe use size, colors and line width; Text fade is 2D only.', cls: 'gs-note' });
+    details.createEl('p', { text: L.customize3dNote, cls: 'gs-note' });
 
     // group colors
     const colorRow = details.createDiv({ cls: 'gs-row' });
@@ -1216,79 +1226,50 @@ class StylerView extends ItemView {
     openRow.createSpan({ text: L.exportOpenAfter });
   }
 
-  // 실험 기능이라 접힌 그룹 하나에 모은다. 켜기 전에는 켜는 토글만 보인다. 설정 탭의 토글과 같은 값이라
-  // 어느 쪽에서 바꿔도 같고, 끄면 열린 3D 탭이 닫힌다.
   build3d(parent) {
     const plugin = this.plugin;
     const c = this.group(parent, 'graph3d', L.group3d);
-    const onRow = c.createEl('label', { cls: 'gs-row gs-check' });
-    const onBox = onRow.createEl('input', { cls: 'gs-3d-switch' });
-    onBox.type = 'checkbox';
-    onBox.checked = !!plugin.settings.experimental3d;
-    // 바로 아래에 열기 버튼이 생기므로 '명령 팔레트에서 여세요' 알림은 띄우지 않는다.
-    // 켜고 끄면 패널을 다시 그려 이 체크박스가 새로 만들어지므로, 키보드 포커스를 새 체크박스로 옮긴다.
-    onBox.onchange = async () => {
-      await plugin.setExperimental3d(onBox.checked, false);
-      const again = this.contentEl.querySelector('.gs-3d-switch');
-      if (again) again.focus();
-    };
-    onRow.createSpan({ text: L.exp3dName });
     c.createEl('p', { text: L.panel3dNote, cls: 'gs-note' });
-    if (!plugin.settings.experimental3d) return;
 
     const openBtn = c.createEl('button', { cls: 'gs-open-3d', text: L.open3dCmd });
     openBtn.onclick = () => plugin.open3d();
     const appearance = validGraph3dOptions(plugin.settings);
+    // 바꾸면 패널을 다시 그려 선택 상자가 새로 만들어지므로, 키보드 포커스를 새 상자로 옮긴다.
+    const choose = async (cls, patch) => {
+      const saved = plugin.setGraph3dOptions(patch);
+      const again = this.contentEl.querySelector(`.${cls}`);
+      if (again) again.focus();
+      await saved;
+    };
     const lookRow = c.createDiv({ cls: 'gs-row' });
     lookRow.createSpan({ cls: 'gs-row-label', text: L.look3d });
-    const look = lookRow.createEl('select', { cls: 'dropdown' });
+    const look = lookRow.createEl('select', { cls: 'dropdown gs-3d-look' });
     look.createEl('option', { value: 'original', text: L.look3dOriginal });
     look.createEl('option', { value: 'deep-space', text: L.look3dDeepSpace });
     look.value = appearance.look;
-    look.onchange = () => plugin.setGraph3dOptions({ look: look.value });
+    look.onchange = () => choose('gs-3d-look', { look: look.value });
     const layoutRow = c.createDiv({ cls: 'gs-row' });
     layoutRow.createSpan({ cls: 'gs-row-label', text: L.layout3d });
-    const layout = layoutRow.createEl('select', { cls: 'dropdown' });
+    const layout = layoutRow.createEl('select', { cls: 'dropdown gs-3d-layout' });
     layout.createEl('option', { value: 'force', text: L.layout3dForce });
     layout.createEl('option', { value: 'orbital', text: L.layout3dOrbital });
     layout.createEl('option', { value: 'globe', text: L.layout3dGlobe });
     layout.value = appearance.layout;
-    layout.onchange = () => {
-      plugin.setGraph3dOptions({ layout: layout.value });
-    };
-    const centerSection = c.createDiv({ cls: 'gs-3d-center-section' });
-    if (typeof centerSection.style.setProperty === 'function') centerSection.style.setProperty('display', 'block', 'important');
-    else centerSection.style.display = 'block';
-    centerSection.style.width = '100%';
-    const centerLabel = centerSection.createDiv({ cls: 'gs-row-label', text: L.center3d });
-    if (typeof centerLabel.style.setProperty === 'function') centerLabel.style.setProperty('display', 'block', 'important');
-    else centerLabel.style.display = 'block';
-    centerLabel.style.width = '100%';
-    centerLabel.style.margin = '0 0 6px';
-    const centerRow = centerSection.createDiv({ cls: 'gs-row gs-3d-center-row' });
-    if (typeof centerRow.style.setProperty === 'function') centerRow.style.setProperty('display', 'block', 'important');
-    else centerRow.style.display = 'block';
-    centerRow.style.clear = 'both';
-    const ko = detectLang() === 'ko';
-    const centerControls = centerRow.createDiv({ cls: 'gs-center-controls' });
-    centerControls.style.display = 'grid';
-    centerControls.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
-    centerControls.style.gap = '6px 8px';
-    const centerInput = centerControls.createEl('button', { cls: 'gs-3d-center', text: ko ? '노트 선택…' : 'Choose note…' });
-    centerInput.style.width = '100%';
-    centerInput.disabled = appearance.layout !== 'orbital';
-    centerInput.onclick = () => new OrbitalCenterModal(plugin).open();
-    const auto = centerControls.createEl('button', { text: ko ? '자동' : 'Automatic' });
-    auto.style.width = '100%';
-    auto.disabled = appearance.layout !== 'orbital' || !appearance.centerPath;
-    auto.onclick = () => plugin.setGraph3dOptions({ centerPath: '' });
-    c.createDiv({ cls: 'gs-center-status', text: appearance.layout !== 'orbital'
-      ? (ko ? 'Orbital 배치에서 사용합니다.' : 'Available in the Orbital layout.')
-      : (ko ? 'Vault 전체에서 검색 · 열린 모든 3D 탭에 적용' : 'Search the entire vault · applies to all open 3D tabs') });
-    const selectedCenter = appearance.centerPath ? plugin.app.vault.getAbstractFileByPath(appearance.centerPath) : null;
-    const selectedStatus = c.createDiv({ cls: 'gs-center-status', text: appearance.centerPath
-      ? `${ko ? '선택' : 'Selected'}: ${selectedCenter ? selectedCenter.basename : (ko ? '노트를 찾을 수 없음' : 'Note not found')}` : L.center3dAuto });
-    if (appearance.centerPath) selectedStatus.title = appearance.centerPath;
+    layout.onchange = () => choose('gs-3d-layout', { layout: layout.value });
+    if (appearance.layout === 'orbital') {
+      const section = c.createDiv({ cls: 'gs-3d-center-section' });
+      section.createDiv({ cls: 'gs-center-label', text: L.center3d });
+      const controls = section.createDiv({ cls: 'gs-center-controls' });
+      const pick = controls.createEl('button', { cls: 'gs-3d-center', text: L.center3dChoose });
+      pick.onclick = () => new OrbitalCenterModal(plugin).open();
+      const auto = controls.createEl('button', { text: L.center3dReset });
+      auto.disabled = !appearance.centerPath;
+      auto.onclick = () => plugin.setGraph3dOptions({ centerPath: '' });
+      const file = appearance.centerPath ? plugin.app.vault.getAbstractFileByPath(appearance.centerPath) : null;
+      const status = section.createDiv({ cls: 'gs-center-status', text: appearance.centerPath
+        ? L.center3dSelected(file ? file.basename : L.center3dMissing) : L.center3dAuto });
+      if (appearance.centerPath) status.title = appearance.centerPath;
+    }
     const rotateRow = c.createEl('label', { cls: 'gs-row gs-check' });
     const rotateBox = rotateRow.createEl('input');
     rotateBox.type = 'checkbox';
@@ -1356,7 +1337,7 @@ class StylerView extends ItemView {
   }
 }
 
-// ---------------------------------------------------------------- 3D graph (experimental)
+// ---------------------------------------------------------------- 3D graph
 const VIEW_TYPE_3D = 'graph-styler-3d';
 // 자동 회전과 배치 애니메이션은 60fps로 묶는다. 120Hz 화면에서 CPU를 3분의 1쯤 덜 쓴다(실측 33–45% → 23–30%).
 // 드래그·확대처럼 입력이 있는 프레임은 화면 주사율대로 바로 그린다.
@@ -1523,7 +1504,7 @@ function OrbitalCenterModal(plugin) {
   return new class extends FuzzySuggestModal {
     constructor() {
       super(plugin.app);
-      this.setPlaceholder(detectLang() === 'ko' ? '노트 제목 또는 경로 검색' : 'Search note title or path');
+      this.setPlaceholder(L.center3dSearch);
     }
     getItems() { return plugin.app.vault.getMarkdownFiles(); }
     getItemText(file) { return `${file.basename} — ${file.path}`; }
@@ -2262,10 +2243,6 @@ class Graph3DView extends ItemView {
     const el = this.contentEl;
     el.empty();
     el.addClass('gs3d-view');
-    if (!this.plugin.settings.experimental3d) {
-      this.showMessage(L.off3d);
-      return;
-    }
     this.canvas = el.createEl('canvas', { cls: 'gs3d-canvas' });
     this.gl = this.canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
     if (!this.gl) {
@@ -2276,10 +2253,11 @@ class Graph3DView extends ItemView {
     }
     this.label = el.createDiv({ cls: 'gs3d-label' });
     this.centerStatus = el.createDiv({ cls: 'gs3d-center-status', attr: { role: 'status' } });
-    this.rotationButton = el.createEl('button', { cls: 'gs3d-rotation', attr: { type: 'button' } });
+    const toolbar = el.createDiv({ cls: 'gs3d-toolbar' });
+    const refreshButton = toolbar.createEl('button', { cls: 'gs3d-refresh', text: L.refresh3d, attr: { type: 'button', title: L.refresh3dNote } });
+    this.rotationButton = toolbar.createEl('button', { cls: 'gs3d-rotation', attr: { type: 'button' } });
     this.syncRotationControl();
     this.registerDomEvent(this.rotationButton, 'click', () => this.toggleRotation());
-    const refreshButton = el.createEl('button', { cls: 'gs3d-refresh', text: detectLang() === 'ko' ? '2D 그래프에서 새로고침' : 'Refresh from 2D graph', attr: { title: detectLang() === 'ko' ? '현재 2D 필터와 노트·링크를 다시 불러옵니다. 카메라가 초기화됩니다.' : 'Reload current 2D filters, notes and links. Resets the camera.' } });
     this.registerDomEvent(refreshButton, 'click', async () => {
       refreshButton.disabled = true;
       try { await this.build(); }
@@ -2430,11 +2408,8 @@ class Graph3DView extends ItemView {
   positionsForLayout(layout, centerPath) {
     if (this.centerStatus) {
       const status = orbitalCenterStatus3d(this.files, this.data, centerPath);
-      const ko = detectLang() === 'ko';
-      this.centerStatus.setText(layout !== 'orbital' ? '' :
-        `${ko ? '현재 중심' : 'Current center'}: ${status.path || (ko ? '없음' : 'None')}${status.fallback
-          ? (ko ? ' · 선택한 노트가 이 그래프에 없어 자동 대체됨' : ' · Selected note is absent from this graph; using automatic fallback')
-          : (!centerPath ? (ko ? ' · 자동' : ' · Automatic') : '')}`);
+      const how = status.fallback ? L.center3dNowFallback : centerPath ? '' : L.center3dNowAuto;
+      this.centerStatus.setText(layout === 'orbital' ? L.center3dNow(status.path) + how : '');
     }
     if (layout === 'orbital') {
       const center = orbitalCenterIndex3d(this.files, this.data, centerPath);
@@ -3265,25 +3240,6 @@ class Graph3DView extends ItemView {
   }
 }
 
-class GraphStylerSettingTab extends PluginSettingTab {
-  constructor(app, plugin) {
-    super(app, plugin);
-    this.plugin = plugin;
-  }
-
-  display() {
-    const { containerEl } = this;
-    containerEl.empty();
-    new Setting(containerEl).setName(L.experimental).setHeading();
-    new Setting(containerEl)
-      .setName(L.exp3dName)
-      .setDesc(L.exp3dDesc)
-      .addToggle((toggle) => toggle
-        .setValue(!!this.plugin.settings.experimental3d)
-        .onChange((value) => this.plugin.setExperimental3d(value)));
-  }
-}
-
 module.exports = class GraphStyler extends Plugin {
   // 플러그인 로더는 클래스만 쓴다. 내보내기 계산 함수는 테스트용으로 붙여 둔다.
   static exportScaleLimit = exportScaleLimit;
@@ -3323,7 +3279,9 @@ module.exports = class GraphStyler extends Plugin {
     this.exportOptions = sanitizeExportOptions(this.settings.exportOptions);
     this.exportFolder = exportFolderPath(this.settings.exportFolder);
     this.openAfterExport = this.settings.openAfterExport !== false;
-    this.rotate3d = this.settings.rotate3d !== false;
+    // 정하지 않았으면 켜 둔다. 운영체제에서 '동작 줄이기'를 켠 사람에게는 꺼 둔다.
+    this.rotate3d = typeof this.settings.rotate3d === 'boolean' ? this.settings.rotate3d
+      : !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.rotate3dSpeed = finiteRange(this.settings.rotate3dSpeed, ROTATE_3D, ROTATE_3D_MIN, ROTATE_3D_MAX);
     const graph3d = validGraph3dOptions(this.settings);
     this.settings.graph3dLook = graph3d.look;
@@ -3346,19 +3304,13 @@ module.exports = class GraphStyler extends Plugin {
       this.registerEvent(workspace.on('layout-change', colorLocals));
     }
 
-    // 3D 그래프는 실험 기능이다. 설정에서 켜기 전에는 명령이 팔레트에 보이지 않고, 3D 코드는 아무것도 돌지 않는다.
-    // 뷰 종류는 늘 등록해 둔다. 켜 둔 채 닫은 탭이 복원돼도 '꺼져 있음' 안내만 보이게.
+    // 3D 코드는 3D 탭을 열기 전에는 아무것도 돌지 않는다.
     this.registerView(VIEW_TYPE_3D, (leaf) => new Graph3DView(leaf, this));
     this.addCommand({
       id: 'open-3d-graph',
       name: L.open3dCmd,
-      checkCallback: (checking) => {
-        if (!this.settings.experimental3d) return false;
-        if (!checking) this.open3d();
-        return true;
-      },
+      callback: () => this.open3d(),
     });
-    this.addSettingTab(new GraphStylerSettingTab(this.app, this));
     this.registerView(VIEW_TYPE, (leaf) => new StylerView(leaf, this));
     this.addRibbonIcon('palette', 'Graph Styler', () => this.activateView());
     this.addCommand({
@@ -3451,19 +3403,6 @@ module.exports = class GraphStyler extends Plugin {
     } finally {
       this.opening3d = null;
     }
-  }
-
-  // 설정 탭과 패널 어느 쪽에서 바꿔도 패널을 다시 그려 두 토글이 같은 값을 보인다.
-  // notice=false: 켜는 곳(패널)에 이미 열기 버튼이 있어 명령 안내가 필요 없을 때.
-  async setExperimental3d(on, notice = true) {
-    this.settings.experimental3d = on;
-    await this.saveData(this.settings);
-    // 켤 때는 이미 열린(복원된) 3D 탭을 닫지 않는다. 닫는 것은 끌 때뿐이다.
-    if (on && notice) new Notice(L.exp3dOn);
-    if (!on) for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_3D)) leaf.detach();
-    // 꺼져 있을 때 복원된 탭은 '꺼져 있음' 안내만 띄운 채라, 켜면 그 자리에서 다시 열어 그리게 한다.
-    else for (const view of this.views3d()) if (!view.canvas) view.onOpen();
-    this.refreshViews();
   }
 
   async setRotate3d(on) {
