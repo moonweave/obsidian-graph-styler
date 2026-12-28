@@ -11,10 +11,12 @@ global.window = { localStorage: { getItem: () => '' } };
 Object.defineProperty(global, 'navigator', { value: { language: 'en' }, configurable: true });
 global.document = { head: { createEl: () => ({ remove() {} }) } };
 
+const notices = [];
 const originalLoad = Module._load;
 Module._load = function load(request, parent, isMain) {
   if (request === 'obsidian') {
-    return { Plugin: class {}, ItemView: class {}, Notice: class {}, FuzzySuggestModal: class { setPlaceholder() {} } };
+    return { Plugin: class {}, ItemView: class {}, Notice: class { constructor(text) { notices.push(text); } },
+      Keymap: { isModEvent: (evt) => (evt && evt.mod) || false }, FuzzySuggestModal: class { setPlaceholder() {} } };
   }
   return originalLoad.call(this, request, parent, isMain);
 };
@@ -465,6 +467,18 @@ function stubView() {
     assert.deepStrictEqual([again.files.map((file) => file.path), again.data.n, again.centerPath], [['a.md', 'b.md'], 2, 'b.md']);
     again.renamed({ path: 'z/b2.md', basename: 'b2' }, 'b.md');
     assert.deepStrictEqual([again.local, again.files[1].basename], [{ path: 'z/b2.md', depth: 1 }, 'b2'], 'follows a rename');
+    // a renamed note that is not the centre keeps its place, so its surroundings can still be opened
+    await again.showAround('');
+    again.renamed({ path: 'z/a2.md', basename: 'a2', name: 'a2.md', extension: 'md' }, 'a.md');
+    again.renamed({ path: 'pic2.png', basename: 'pic2', name: 'pic2.png', extension: 'png' }, 'c.md');
+    assert.deepStrictEqual(again.files.map((file) => file.basename), ['a2', 'b.md', 'pic2.png']);
+    assert.deepStrictEqual([again.paths, again.local], [['z/a2.md', 'b.md', 'pic2.png'], null]);
+    // without WebGL 2 the message stays; building would wipe it
+    const noGL = stubView().view;
+    let cleared = 0;
+    Object.assign(noGL, { app: view.app, gl: null, clearMessage() { cleared += 1; } });
+    await noGL.showAround('b.md', 1);
+    assert.deepStrictEqual([cleared, noGL.data], [0, undefined]);
     // the later of two overlapping rebuilds wins, with notes and positions from the same graph
     await Promise.all([again.showAround('b.md', 1), again.showAround('')]);
     assert.deepStrictEqual([again.data.n, again.paths.length, again.pos.length], [3, 3, 9]);
@@ -1408,6 +1422,40 @@ const obsidianDefaults = { centerStrength: obsidianDefaultCentre, repelStrength:
   pointer('pointerdown', 200, 150);
   pointer('pointerup', 200, 150);
   assert.deepStrictEqual(calls.opened, [0], 'the note itself still opens');
+}
+
+// ---------------------------------------------------------------- opening a note
+// A click shows the note: in the tab beside the 3D graph if there is one, else by bringing a tab forward. Pinned tabs stay.
+{
+  const kept = { path: 'kept.md' };
+  const root = {};
+  const click = (tabs, { evt, file = kept, type = 'file' } = {}) => {
+    const opened = [];
+    const leaf = (name, { pinned = false, shown = false, at = root } = {}) => ({
+      getRoot: () => at, getViewState: () => ({ pinned }), view: { containerEl: { isShown: () => shown } },
+      openFile: (target, state) => { opened.push([name, target.path, !!(state && state.active)]); },
+    });
+    const { view } = stubView();
+    delete view.openNode;
+    view.files = [{ path: file.path, basename: 'note', type, file }];
+    view.app = {
+      vault: { getAbstractFileByPath: (path) => (path === kept.path ? kept : null) },
+      workspace: { rootSplit: root, getLeavesOfType: () => tabs.map(([name, options]) => leaf(name, options)),
+        getLeaf: (kind) => leaf(`new ${kind}`), openLinkText: (path) => { opened.push(['link', path]); } },
+    };
+    view.openNode(0, evt);
+    return opened;
+  };
+  assert.deepStrictEqual(click([['behind', {}]]), [['behind', 'kept.md', true]], 'a tab behind the 3D graph comes forward');
+  assert.deepStrictEqual(click([['behind', {}], ['beside', { shown: true }]]), [['beside', 'kept.md', true]]);
+  assert.deepStrictEqual(click([['pinned', { pinned: true, shown: true }], ['free', {}]]), [['free', 'kept.md', true]]);
+  assert.deepStrictEqual(click([['pinned', { pinned: true }], ['sidebar', { at: {} }]]), [['new tab', 'kept.md', true]]);
+  assert.deepStrictEqual(click([['behind', {}]], { evt: { mod: 'split' } }), [['new split', 'kept.md', false]]);
+  // the 3D graph is a snapshot, so it can still hold a note deleted since
+  notices.length = 0;
+  assert.deepStrictEqual(click([['behind', {}]], { file: { path: 'gone.md' } }), []);
+  assert.deepStrictEqual(click([['behind', {}]], { file: { path: 'gone.png' }, type: 'attachment' }), []);
+  assert.strictEqual(notices.length, 2);
 }
 
 // ---------------------------------------------------------------- saving the 3D graph as an image

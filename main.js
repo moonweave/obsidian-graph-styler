@@ -133,6 +133,7 @@ const STRINGS = {
     local3dDepth: 'Link depth',
     local3dDepthItem: (n) => (n === 1 ? '1 link away' : `${n} links away`),
     local3dAll: 'Show all notes',
+    deleted3d: (name) => `"${name}" was deleted. Select Refresh from 2D graph to update the 3D graph`,
     local3dMissing: 'That note is not in the graph any more, so all notes are shown',
     save3d: 'Save image',
     look3dOriginal: 'Original',
@@ -252,6 +253,7 @@ const STRINGS = {
     local3dDepth: '링크 단계',
     local3dDepthItem: (n) => `링크 ${n}단계`,
     local3dAll: '전체 노트 보기',
+    deleted3d: (name) => `"${name}" 노트는 지워졌어요. 2D 그래프에서 새로고침을 누르면 3D 그래프에서도 사라져요`,
     local3dMissing: '그 노트가 그래프에 없어서 전체 노트를 보여 줘요',
     save3d: '이미지 저장',
     look3dOriginal: '기본',
@@ -701,12 +703,17 @@ function exportNoteName(name) {
 
 // 내보낸 이미지 폴더. 노트 사이에 섞여 잃어버리지 않게 기본은 전용 폴더이고, 비우면 vault 맨 위다.
 // 슬래시를 정리하고 '.'·'..' 조각은 버려 vault 밖으로 나가지 않게 한다.
+// 점으로 시작하는 폴더는 Obsidian이 색인하지 않고 ':'는 이름에 쓸 수 없어, 그대로 두면 저장이 늘 실패했다.
 const DEFAULT_EXPORT_FOLDER = 'Graph Styler exports';
 
 function exportFolderPath(folder) {
   if (typeof folder !== 'string') return DEFAULT_EXPORT_FOLDER;
-  return folder.replace(/\\/g, '/').split('/').map((part) => part.trim())
-    .filter((part) => part && part !== '.' && part !== '..').join('/');
+  return folder.replace(/\\/g, '/').split('/')
+    .map((part) => {
+      const name = part.trim().replace(/^[.\s]+/, '').replace(/:/g, '-');
+      return Platform.isWin ? name.replace(/[*?"<>|]/g, '-').replace(/[.\s]+$/, '') : name;
+    })
+    .filter(Boolean).join('/');
 }
 
 function exportFileName(presetId, date, existing, noteName) {
@@ -1249,7 +1256,10 @@ class StylerView extends ItemView {
     folderEl.type = 'text';
     folderEl.placeholder = DEFAULT_EXPORT_FOLDER;
     folderEl.value = this.plugin.exportFolder;
-    folderEl.onchange = () => this.plugin.setExportFolder(folderEl.value);
+    folderEl.onchange = async () => {
+      await this.plugin.setExportFolder(folderEl.value);
+      folderEl.value = this.plugin.exportFolder;
+    };
     hint(more, L.exportFolderNote);
 
     const openRow = more.createEl('label', { cls: 'gs-row gs-export-check' });
@@ -2476,6 +2486,8 @@ class Graph3DView extends ItemView {
   // 이름을 load()로 하면 View.open이 부르는 Component.load()를 덮는다. 그러면 뷰가 로드된 상태가 되지 않아
   // 닫을 때 registerDomEvent·registerEvent로 건 것이 풀리지 않는다.
   async build() {
+    // WebGL 2가 없으면 안내문만 보인다. 만들기 시작하면 그 안내문을 지우고 빈 화면을 남겼다.
+    if (!this.gl) return;
     const { vault, metadataCache, workspace } = this.app;
     // 시작할 때 복원된 탭은 레이아웃이 준비되기 전에 열린다. 그때는 파일 목록도 덜 찼을 수 있어 준비된 뒤에 만든다.
     if (!workspace.layoutReady) {
@@ -3087,14 +3099,24 @@ class Graph3DView extends ItemView {
       if (search) search.openGlobalSearch(`tag:${file.path}`);
       return;
     }
+    // 3D는 열 때의 그래프라, 그 뒤에 지운 노트의 점도 남아 있다. 열면 보고 있던 노트 탭이 빈 탭이 됐다.
+    if (file.file && this.app.vault.getAbstractFileByPath(file.file.path) !== file.file) {
+      new Notice(L.deleted3d(file.basename));
+      return;
+    }
     if (!file.file || file.type === 'attachment') {
       ws.openLinkText(file.path, '', mod);
       return;
     }
     // 3D 탭은 다시 배치하는 데 몇 초가 들어서, 2D 그래프와 달리 자기 탭을 노트로 바꾸지 않는다.
-    const leaf = mod ? ws.getLeaf(mod)
-      : ws.getLeavesOfType('markdown').find((l) => l.getRoot() === ws.rootSplit) || ws.getLeaf('tab');
-    leaf.openFile(file.file);
+    // 고정한 탭은 건드리지 않고, 3D 옆에 보이는 노트 탭을 먼저 쓴다. 3D 뒤에 가려진 탭이면 앞으로 꺼낸다(active).
+    if (mod) {
+      ws.getLeaf(mod).openFile(file.file);
+      return;
+    }
+    const notes = ws.getLeavesOfType('markdown').filter((l) => l.getRoot() === ws.rootSplit && !l.getViewState().pinned);
+    const leaf = notes.find((l) => l.view.containerEl.isShown()) || notes[0] || ws.getLeaf('tab');
+    leaf.openFile(file.file, { active: true });
   }
 
   setHover(i) {
@@ -3204,14 +3226,18 @@ class Graph3DView extends ItemView {
     this.syncBar();
   }
 
-  // 주변을 보던 노트의 이름이나 폴더가 바뀌면 따라간다.
+  // 노트의 이름이나 폴더가 바뀌면 따라간다. 옛 경로로는 그 노트의 주변을 찾을 수 없다.
   renamed(file, oldPath) {
-    if (!this.local || this.local.path !== oldPath) return;
-    this.local.path = file.path;
-    const center = this.files.find((item) => item.path === oldPath);
-    if (center) Object.assign(center, { path: file.path, basename: file.basename });
-    if (this.centerPath === oldPath) this.centerPath = file.path;
-    this.syncBar();
+    const i = (this.files || []).findIndex((item) => item.path === oldPath);
+    if (i < 0) return;
+    const name = file.extension && file.extension !== 'md' ? file.name : file.basename;
+    Object.assign(this.files[i], { path: file.path, basename: name });
+    if (this.paths) this.paths[i] = file.path;
+    const local = !!this.local && this.local.path === oldPath;
+    if (local) this.local.path = this.centerPath = file.path;
+    if (local || i === this.found) this.syncBar();
+    this.nameWidths = null;
+    this.kick(true);
   }
 
   async showAround(path, depth) {
@@ -4723,7 +4749,9 @@ module.exports = class GraphStyler extends Plugin {
   // 그룹을 비워도 다시 채우지 않는다.
   async colorNewLocalGraphs() {
     if (this.settings.keepColorGroups === true) return;
-    const fresh = this.app.workspace.getLeavesOfType('localgraph').filter((leaf) => !this._seenLocalGraphs.has(leaf));
+    // 가려진 탭은 처음 볼 때까지 불러오지 않는다(1.7.2부터). 불러온 뒤에 본다.
+    const fresh = this.app.workspace.getLeavesOfType('localgraph')
+      .filter((leaf) => !leaf.isDeferred && !this._seenLocalGraphs.has(leaf));
     if (!fresh.length) return;
     for (const leaf of fresh) this._seenLocalGraphs.add(leaf);
     const enabled = this.app.customCss && this.app.customCss.enabledSnippets;
@@ -4805,6 +4833,10 @@ module.exports = class GraphStyler extends Plugin {
       }
       if (engineOnly) continue;
       const state = leaf.getViewState();
+      // 가려진 채 아직 불러오지 않은 로컬 그래프는 엔진이 없다. 열 때 쓸 설정에 넣어 두지 않으면 점 색만 예전 그대로였다.
+      if (leaf.isDeferred && localGraphs.has(leaf)) {
+        state.state = Object.assign({}, state.state, { options: Object.assign({}, state.state && state.state.options, localOptions) });
+      }
       await leaf.setViewState({ type: 'empty' });
       await leaf.setViewState(state);
     }
