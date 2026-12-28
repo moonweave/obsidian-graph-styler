@@ -2,7 +2,12 @@
 
 Graph Styler는 Obsidian 그래프 뷰의 색과 글로우를 프리셋 하나로 바꾸고, vault를 돌려 볼 수 있는 3D 그래프로 보여 주며, 둘 다 SNS에 바로 올릴 수 있는 PNG로 내보냅니다. 기본 프리셋은 그래프 물리 설정을 건드리지 않습니다.
 
-![프리셋을 누르면 그래프 색이 바뀌고, 같은 색 그대로 3D 그래프로 열리고, 배치를 궤도와 지구본으로 바꾸고, 노트 찾기로 노트까지 이동하는 화면](docs/demo-ko.webp)
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/demo-2d-ko.webp" alt="2D 그래프: Sunset, Vaporwave, Neon 프리셋을 차례로 누르면 그래프 색이 바뀐다" /><br /><b>2D 그래프</b>: 누르면 색이 바로 바뀝니다</td>
+    <td width="50%" valign="top"><img src="docs/demo-3d-ko.webp" alt="3D 그래프: 배치를 힘 기반에서 궤도, 지구본으로 바꾸고 노트 찾기로 노트까지 이동한다" /><br /><b>3D 그래프</b>: 같은 색, 세 가지 배치, 노트 찾기</td>
+  </tr>
+</table>
 
 만든 사람: [Moonweave](https://www.instagram.com/phd.ai.log/). [English README](README.md)
 

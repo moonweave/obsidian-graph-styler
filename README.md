@@ -2,7 +2,12 @@
 
 Graph Styler restyles the Obsidian graph view in one click, shows your vault as an interactive 3D graph, and exports either one as a PNG ready to post. Its built-in colour and glow presets leave your graph physics alone.
 
-![Presets recolour the graph in one click, the same colours open as a 3D graph, the layout switches to Orbital and Globe, and Find note flies to a note](docs/demo.webp)
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/demo-2d.webp" alt="2D graph view: the Sunset, Vaporwave and Neon presets recolour the graph one after another" /><br /><b>2D graph</b>: one click changes the colours</td>
+    <td width="50%" valign="top"><img src="docs/demo-3d.webp" alt="3D graph: the layout switches from Force to Orbital to Globe, then Find note flies to a note" /><br /><b>3D graph</b>: same colours, three layouts, Find note</td>
+  </tr>
+</table>
 
 Made by [Moonweave](https://www.instagram.com/phd.ai.log/). [한국어 README](README.ko.md)
 
