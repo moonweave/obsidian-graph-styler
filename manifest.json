@@ -1,7 +1,7 @@
 {
   "id": "graph-styler",
   "name": "Graph Styler",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "minAppVersion": "1.4.0",
   "description": "Style your graph view in one click with color and glow themes, explore your notes as an interactive 3D graph, and export either one as an image. No CSS needed.",
   "author": "Moonweave",

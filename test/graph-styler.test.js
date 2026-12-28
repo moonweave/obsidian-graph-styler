@@ -32,11 +32,12 @@ const notices = [];
 // Notices built from a fragment (the export notice with its buttons) are recorded by their first line;
 // the fragment itself and the duration are kept for the button checks.
 const noticeLog = [];
+const platform = { isMacOS: true };
 const originalLoad = Module._load;
 Module._load = function load(request, parent, isMain) {
   if (request === 'obsidian') {
     return {
-      Plugin, ItemView, Platform: { isMacOS: true },
+      Plugin, ItemView, Platform: platform,
       Notice: class Notice {
         constructor(message, duration) {
           notices.push(typeof message === 'string' ? message : message.children[0].text);
@@ -567,6 +568,20 @@ async function fullViewApply(view) {
     global.window.confirm = originalConfirm;
   }
   return { applied, engine: engineOptions[0], local: localSent[0], restored: files['.obsidian/graph.json'], backup };
+}
+
+// Since Obsidian 1.7.2 a tab behind another one is not loaded until it is shown, so it has no engine to update.
+async function hiddenLocalApply(keepColorGroups) {
+  const { app } = makeHarness();
+  const graphLeaves = app.workspace.getLeavesOfType;
+  let state = { type: 'localgraph', state: { file: 'n.md', options: { localJumps: 2, colorGroups: [{ query: 'old' }] } } };
+  const hidden = { isDeferred: true, view: {}, getViewState: () => JSON.parse(JSON.stringify(state)),
+    setViewState: async (next) => { state = next; } };
+  app.workspace.getLeavesOfType = (type) => (type === 'localgraph' ? [hidden] : graphLeaves(type));
+  const plugin = new GraphStyler(app);
+  plugin.settings = { custom: [], keepColorGroups };
+  await plugin._doApply(preset(false));
+  return state;
 }
 
 async function saveWithView(includeView, coreOptions) {
@@ -1215,6 +1230,17 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
     const untouched = unstyled.addLocal([]);
     await unstyled.layoutChange();
     assert.deepStrictEqual(unstyled.groupsOf(untouched), []);
+    // a tab restored behind another one is looked at once it is loaded, not before
+    const behind = lc.addLocal([]);
+    behind.isDeferred = true;
+    await lc.layoutChange();
+    assert.deepStrictEqual(lc.groupsOf(behind), []);
+    behind.isDeferred = false;
+    await lc.layoutChange();
+    assert.strictEqual(lc.groupsOf(behind).length, 1);
+    const hidden = (await hiddenLocalApply(false)).state;
+    assert.deepStrictEqual([hidden.file, hidden.options.localJumps, hidden.options.colorGroups[0].color.rgb], ['n.md', 2, 0x38bdf8]);
+    assert.deepStrictEqual((await hiddenLocalApply(true)).state.options.colorGroups, [{ query: 'old' }], 'own groups stay');
   }
 
   // The last choices are remembered in settings and come back on load.
@@ -1240,6 +1266,12 @@ async function localGraphColours({ styled = true, globalGroups = [{ query: 'path
   assert.strictEqual(exportFolderPath('  Posts / Graphs/ '), 'Posts/Graphs');
   assert.strictEqual(exportFolderPath('../out/./x'), 'out/x');
   assert.strictEqual(exportFolderPath('a\\b'), 'a/b');
+  // Obsidian does not index dot folders and refuses ':', so every export to them failed
+  assert.strictEqual(exportFolderPath('.hidden/a:b'), 'hidden/a-b');
+  assert.strictEqual(exportFolderPath('Why?/v1.'), 'Why?/v1.');
+  platform.isWin = true;
+  assert.strictEqual(exportFolderPath('Why?/v1.'), 'Why-/v1');
+  delete platform.isWin;
   const stampName = GraphStyler.exportFileName(null, new Date(), []);
   const saved = await exportWith(new FakeGraphRenderer(16384), { scale: 1, folder: 'Graph Styler exports', openAfter: true,
     existing: [`Graph Styler exports/${stampName}`] });
